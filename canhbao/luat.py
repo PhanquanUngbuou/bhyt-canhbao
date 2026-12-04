@@ -1,0 +1,417 @@
+"""Bộ luật cảnh báo nguy cơ xuất toán, mô phỏng các chuyên đề BHXH TP Hà Nội đã áp cho BV.
+
+Mỗi luật nhận NguCanh (dữ liệu đợt cần soát + lịch sử) và trả về danh sách Canh_bao.
+Nhóm luật:
+  - "Tự động": sai về thống kê/khai báo, BHXH kết luận ngay trên dữ liệu điện tử -> nên sửa trước khi gửi.
+  - "Cần xem": phụ thuộc chỉ định/bệnh án -> khoa xác nhận, bổ sung hồ sơ hoặc sửa.
+  - "Nhắc": lỗi quy trình không thấy hết trên XML -> kiểm tra giấy tờ.
+Số tiền là ƯỚC TÍNH theo cách BHXH đã trừ ở các quý trước.
+"""
+import collections
+import re
+from datetime import datetime, timedelta
+
+LUAT = []
+
+
+def luat(ma, ten, nhom, can_cu):
+    def boc(fn):
+        LUAT.append(dict(ma=ma, ten=ten, nhom=nhom, can_cu=can_cu, fn=fn))
+        return fn
+    return boc
+
+
+# ---------------------------------------------------------------- tiện ích
+def so(x):
+    try:
+        return float(str(x).replace(",", "."))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def tg(s):
+    s = (s or "").strip()
+    for fmt, n in (("%Y%m%d%H%M", 12), ("%Y%m%d", 8)):
+        try:
+            return datetime.strptime(s[:n], fmt)
+        except ValueError:
+            pass
+    return None
+
+
+def ngay(r):
+    return (r.get("NGAY_YL") or "")[:8]
+
+
+def ten(r):
+    return r.get("TEN_DICH_VU") or r.get("TEN_THUOC") or r.get("TEN_VAT_TU") or ""
+
+
+def ma(r):
+    return r.get("MA_DICH_VU") or r.get("MA_THUOC") or r.get("MA_VAT_TU") or ""
+
+
+def theo_ngay(ds):
+    d = collections.defaultdict(list)
+    for r in ds:
+        d[ngay(r)].append(r)
+    return d
+
+
+def co(pattern, s):
+    return re.search(pattern, s or "", re.I) is not None
+
+
+class NguCanh:
+    """Dữ liệu cho một lần soát."""
+
+    def __init__(self, con, ma_lks, cau_hinh, danh_muc):
+        self.cau_hinh = cau_hinh
+        self.dm = danh_muc
+        q = ",".join("?" * len(ma_lks)) if ma_lks else "''"
+
+        def lay(bang):
+            if not con.execute("SELECT 1 FROM sqlite_master WHERE name=?", (bang,)).fetchone():
+                return collections.defaultdict(list)
+            d = collections.defaultdict(list)
+            for k in range(0, len(ma_lks), 900):
+                phan = ma_lks[k:k + 900]
+                for r in con.execute(f'SELECT * FROM "{bang}" WHERE MA_LK IN ({",".join("?" * len(phan))})', phan):
+                    d[r["MA_LK"]].append(dict(r))
+            return d
+
+        self.hs = {k: v[0] for k, v in lay("XML1").items()}
+        self.dv = lay("XML3")
+        self.th = lay("XML2")
+        for d, bang in ((self.dv, "xml3"), (self.th, "xml2")):
+            for ds in d.values():
+                for r in ds:
+                    r["_BANG"] = bang
+        self.con = con
+        self._ls = None
+        self.mau = {}  # mẫu BHXH (tru_phim, khoa...) – soat.py gán
+
+    def lich_su_tat_ca(self):
+        """Mọi dòng XML2 + XML3 trong CSDL (các lần nhập trước), kèm _MA_BN. Dùng cho luật khoảng cách."""
+        if self._ls is None:
+            self._ls = []
+            for bang, cot in (("XML3", "a.MA_DICH_VU, a.MA_VAT_TU, a.TEN_DICH_VU, a.TEN_VAT_TU"),
+                              ("XML2", "a.MA_THUOC, a.TEN_THUOC, a.DUONG_DUNG")):
+                if not self.con.execute("SELECT 1 FROM sqlite_master WHERE name=?", (bang,)).fetchone():
+                    continue
+                for r in self.con.execute(f"SELECT a.MA_LK, a.MA_NHOM, a.NGAY_YL, a.SO_LUONG, {cot}, b.MA_BN AS _MA_BN "
+                                          f"FROM {bang} a JOIN XML1 b ON a.MA_LK=b.MA_LK"):
+                    d = dict(r)
+                    d["_BANG"] = bang.lower()
+                    self._ls.append(d)
+        return self._ls
+
+    def lich_su_xml1(self):
+        """Toàn bộ XML1 trong CSDL (để soát trùng thời gian giữa các đợt)."""
+        return [dict(r) for r in self.con.execute(
+            "SELECT MA_LK, MA_BN, MA_THE_BHYT, HO_TEN, NGAY_VAO, NGAY_RA, MA_LOAI_KCB FROM XML1")]
+
+    def lich_su_thuoc(self, mau_ten):
+        rows = self.con.execute(
+            "SELECT a.MA_LK, a.TEN_THUOC, a.NGAY_YL, a.SO_LUONG, b.MA_BN FROM XML2 a JOIN XML1 b ON a.MA_LK=b.MA_LK "
+            "WHERE lower(a.TEN_THUOC) LIKE ?", (f"%{mau_ten.lower()}%",))
+        return [dict(r) for r in rows]
+
+
+def cb(hs, dong=None, giam_tru=0.0, ghi_chu="", gia_tri_lien_quan=None, them=None):
+    """Tạo 1 cảnh báo. Giảm trừ BHTT tính theo tỷ lệ T_BHTT/THANH_TIEN_BH của dòng chi phí."""
+    gt_bh = 0.0
+    if dong is not None and giam_tru:
+        tt = so(dong.get("THANH_TIEN_BH"))
+        bh = so(dong.get("T_BHTT"))
+        ty_le = bh / tt if tt else so(dong.get("MUC_HUONG")) / 100
+        gt_bh = giam_tru * ty_le
+    elif giam_tru and hs:
+        tc = so(hs.get("T_TONGCHI_BH"))
+        gt_bh = giam_tru * (so(hs.get("T_BHTT")) / tc if tc else 0.8)
+    return dict(hs=hs, dong=dong, giam_tru=round(giam_tru), giam_tru_bh=round(gt_bh), ghi_chu=ghi_chu, them=them or {},
+                gia_tri=gia_tri_lien_quan if gia_tri_lien_quan is not None else (so(dong.get("THANH_TIEN_BH")) if dong else 0))
+
+
+# ================================================================ LUẬT
+@luat("KT221", "Giường thống kê thừa so với số ngày điều trị", "Tự động",
+      "Điểm a, b khoản 1 Điều 4c TT 35/2016/TT-BYT (sửa bởi TT 39/2024/TT-BYT)")
+def giuong_thua(ctx):
+    ch = ctx.cau_hinh["giuong"]
+    out = []
+    for lk, h in ctx.hs.items():
+        if h.get("MA_LOAI_KCB") not in ("03", "3"):
+            continue
+        beds = [r for r in ctx.dv[lk] if r.get("MA_NHOM") == "15"]
+        if not beds:
+            continue
+        vao, ra = tg(h.get("NGAY_VAO_NOI_TRU") or h.get("NGAY_VAO")), tg(h.get("NGAY_RA"))
+        if not vao or not ra:
+            continue
+        toi_da = (ra.date() - vao.date()).days
+        if h.get("MA_LOAI_RV") in ch["cong_1_khi_ma_loai_rv"] or h.get("KET_QUA_DTRI") in ch["cong_1_khi_ket_qua_dtri"]:
+            toi_da += 1
+        toi_da = max(toi_da, 1)
+        sl = sum(so(r.get("SO_LUONG")) for r in beds)
+        if sl > toi_da + 0.01:
+            thua = sl - toi_da
+            # trừ vào ngày giường cuối cùng (BHXH thường trừ ngày ra)
+            dong = sorted(beds, key=lambda r: r.get("NGAY_YL") or "")[-1]
+            dg = so(dong.get("DON_GIA_BH")) * so(dong.get("TYLE_TT_DV") or 100) / 100
+            out.append(cb(h, dong, thua * dg,
+                          f"{sl:g} ngày giường > tối đa {toi_da} (vào {vao:%d/%m}, ra {ra:%d/%m}, "
+                          f"MA_LOAI_RV={h.get('MA_LOAI_RV')}, KET_QUA={h.get('KET_QUA_DTRI')}, SO_NGAY_DTRI={h.get('SO_NGAY_DTRI')})"))
+    return out
+
+
+@luat("DV.AG.0005_5", "Hoá trị liên tục bằng máy tính ở 2 ngày liền nhau", "Cần xem",
+      "QĐ 3338/QĐ-BYT ngày 09/09/2013 (quy trình KT ung bướu) – BHXH trừ thừa số lượng Q3/2026")
+def hoa_tri_lien_tuc(ctx, cd=None):
+    ma_ht = [x.strip() for x in str((cd or {}).get("MA_A") or "").split(";") if x.strip()] \
+        or ctx.cau_hinh["ma_dv"]["hoa_tri_lien_tuc"]
+    out = []
+    for lk, h in ctx.hs.items():
+        rows = sorted([r for r in ctx.dv[lk] if r.get("MA_DICH_VU") in ma_ht], key=lambda r: r.get("NGAY_YL") or "")
+        truoc = None
+        for r in rows:
+            t = tg(r.get("NGAY_YL"))
+            if truoc and t and (t.date() - truoc.date()).days == 1:
+                out.append(cb(h, r, so(r.get("THANH_TIEN_BH")),
+                              f"Đã tính ngày {truoc:%d/%m}; 1 đợt truyền liên tục 46-48h có thể chỉ được tính 1 lần"))
+                truoc = None  # cặp đã ghép
+            else:
+                truoc = t
+    return out
+
+
+@luat("XN.TK.0009", "LDL-C nội suy (làm cùng Cholesterol TP + HDL + Triglycerid)", "Cần xem",
+      "BHXH giảm trừ LDL có kết quả tính toán từ XN khác (điểm b khoản 4 Điều 4 TT 35/2016)")
+def ldl(ctx):
+    out = []
+    for lk, h in ctx.hs.items():
+        theo_gio = collections.defaultdict(list)
+        for r in ctx.dv[lk]:
+            theo_gio[r.get("NGAY_YL")].append(r)
+        for g, rs in theo_gio.items():
+            t = " | ".join(ten(r) for r in rs)
+            if co("Cholesterol toàn phần", t) and co("HDL", t) and co("Triglycerid", t):
+                for r in rs:
+                    if co(r"LDL", ten(r)):
+                        out.append(cb(h, r, so(r.get("THANH_TIEN_BH")),
+                                      "Cùng lúc có Cholesterol TP, HDL, Triglycerid – LDL có thể tính bằng công thức"))
+    return out
+
+
+@luat("XN.TK.0008", "Phản ứng hoà hợp nhiều hơn số túi máu truyền trong ngày", "Tự động",
+      "Khoản 5 Điều 43 TT 26/2013/TT-BYT")
+def hoa_hop(ctx):
+    out = []
+    for lk, h in ctx.hs.items():
+        tui = collections.Counter()
+        for r in ctx.dv[lk] + ctx.th[lk]:
+            if r.get("MA_NHOM") == "7":
+                tui[ngay(r)] += so(r.get("SO_LUONG"))
+        for d, rs in theo_ngay(ctx.dv[lk]).items():
+            hh = sorted([r for r in rs if co("hòa hợp|hoà hợp", ten(r))], key=lambda r: so(r.get("DON_GIA_BH")))
+            sl = sum(so(r.get("SO_LUONG")) for r in hh)
+            thua = sl - tui[d]
+            for r in hh:  # trừ dần từ loại rẻ nhất (BHXH giữ kỹ thuật gelcard)
+                if thua <= 0:
+                    break
+                k = min(thua, so(r.get("SO_LUONG")))
+                out.append(cb(h, r, k * so(r.get("DON_GIA_BH")),
+                              f"{sl:g} XN hoà hợp / {tui[d]:g} túi máu trong ngày"))
+                thua -= k
+    return out
+
+
+@luat("KT08", "PTTT thứ 2 trở đi trong cùng ngày vẫn thanh toán 100%", "Cần xem",
+      "Khoản 2 Điều 4d TT 35/2016/TT-BYT (sửa bởi khoản 4 Điều 1 TT 39/2024/TT-BYT)")
+def pttt_thu_hai(ctx):
+    loai_tru = ctx.cau_hinh["pttt_khong_tinh_ty_le"]
+    out = []
+    for lk, h in ctx.hs.items():
+        for d, rs in theo_ngay(ctx.dv[lk]).items():
+            pt = [r for r in rs if r.get("MA_NHOM") in ("8", "18") and not co(loai_tru, ten(r))]
+            if not any(r.get("MA_NHOM") == "8" for r in pt) or len(pt) < 2:
+                continue
+            pt.sort(key=lambda r: -so(r.get("DON_GIA_BH")))
+            for r in pt[1:]:
+                ty_le = so(r.get("TYLE_TT_DV") or 100)
+                dung = 50 if r.get("MA_NHOM") == "8" else 80
+                if ty_le > dung:
+                    out.append(cb(h, r, so(r.get("DON_GIA_BH")) * so(r.get("SO_LUONG")) * (ty_le - dung) / 100,
+                                  f"Đang {ty_le:g}%, BHXH chỉ trả {dung}% (PTTT chính: {ten(pt[0])[:40]})"))
+    return out
+
+
+@luat("PT.TK.0002", "Phẫu thuật khai PP_VO_CAM khác 'gây mê' – BHXH áp giá gây tê", "Tự động",
+      "Phụ lục VI TT 21/2024/TT-BYT; QĐ 130/3176 (trường PP_VO_CAM); CV 1731/BHXH-GĐĐT")
+def vo_cam(ctx):
+    gia_te = ctx.dm.get("gia_gay_te", {})
+    out = []
+    for lk, h in ctx.hs.items():
+        for r in ctx.dv[lk]:
+            if r.get("MA_NHOM") == "8" and (r.get("PP_VO_CAM") or "") not in ("1",):
+                dg_te = gia_te.get(r.get("MA_DICH_VU"))
+                gt = (so(r.get("DON_GIA_BH")) - dg_te) * so(r.get("SO_LUONG")) * so(r.get("TYLE_TT_DV") or 100) / 100 if dg_te else 0
+                out.append(cb(h, r, max(gt, 0),
+                              f"PP_VO_CAM='{r.get('PP_VO_CAM')}'. Nếu mổ gây mê: sửa thành 1 và có phiếu gây mê; nếu gây tê: dùng giá gây tê"
+                              + ("" if dg_te else " (chưa có giá gây tê trong danhmuc/gia_gay_te.xlsx)")))
+    return out
+
+
+@luat("NV.TK.0001", "Phẫu thuật viên chính trùng thời gian ở 2 người bệnh", "Cần xem",
+      "BHXH: PTV chính và phụ tham gia nhiều ca trùng hoặc xen kẽ thời gian")
+def ptv_trung(ctx):
+    ev = collections.defaultdict(list)
+    for lk, h in ctx.hs.items():
+        for r in ctx.dv[lk]:
+            if r.get("MA_NHOM") == "8" and r.get("NGUOI_THUC_HIEN"):
+                a, b = tg(r.get("NGAY_TH_YL")), tg(r.get("NGAY_KQ"))
+                if a and b and b > a:
+                    ev[r["NGUOI_THUC_HIEN"].split(";")[0].strip()].append((a, b, h, r))
+    out = []
+    for ptv, es in ev.items():
+        es.sort(key=lambda e: e[0])
+        for e1, e2 in zip(es, es[1:]):
+            if e2[0] < e1[1] and e2[2]["MA_LK"] != e1[2]["MA_LK"]:
+                out.append(cb(e2[2], e2[3], 0,
+                              f"PTV {ptv}: {e2[0]:%d/%m %H:%M}-{e2[1]:%H:%M} trùng ca {e1[2].get('HO_TEN')} "
+                              f"{e1[0]:%H:%M}-{e1[1]:%H:%M}. Kiểm tra giờ trên phiếu PT"))
+    return out
+
+
+@luat("DL.KC.0001", "Hai hồ sơ cùng người bệnh chồng lấn thời gian", "Tự động",
+      "QĐ 130/QĐ-BYT, QĐ 4750/QĐ-BYT, QĐ 3176/QĐ-BYT")
+def trung_ho_so(ctx):
+    tat_ca = collections.defaultdict(list)
+    for x in ctx.lich_su_xml1():
+        tat_ca[x.get("MA_THE_BHYT") or x.get("MA_BN")].append(x)
+    out = []
+    for k, xs in tat_ca.items():
+        xs.sort(key=lambda x: x.get("NGAY_VAO") or "")
+        for a, b in zip(xs, xs[1:]):
+            va, ra = tg(b.get("NGAY_VAO")), tg(a.get("NGAY_RA"))
+            if va and ra and va < ra and b["MA_LK"] in ctx.hs:
+                out.append(cb(ctx.hs[b["MA_LK"]], None, 0,
+                              f"Hồ sơ {a['MA_LK']} ({a.get('NGAY_VAO','')[:8]}-{a.get('NGAY_RA','')[:8]}) "
+                              f"chồng với {b['MA_LK']} ({b.get('NGAY_VAO','')[:8]}-{b.get('NGAY_RA','')[:8]})",
+                              gia_tri_lien_quan=so(ctx.hs[b["MA_LK"]].get("T_TONGCHI_BH"))))
+    return out
+
+
+@luat("VT.SQ.0005", "VTYT ngoài giá gắn với DVKT không có trong hồ sơ", "Cần xem",
+      "TT 23/2024/TT-BYT – VTYT 'chưa bao gồm' chỉ thanh toán kèm đúng PTTT")
+def vtyt_ngoai_gia(ctx):
+    out = []
+    for lk, h in ctx.hs.items():
+        dvkt = {r.get("MA_DICH_VU") for r in ctx.dv[lk] if r.get("MA_NHOM") != "10" and r.get("MA_DICH_VU")}
+        for r in ctx.dv[lk]:
+            if r.get("MA_NHOM") == "10" and r.get("MA_DICH_VU") and r["MA_DICH_VU"] not in dvkt:
+                out.append(cb(h, r, so(r.get("THANH_TIEN_BH")),
+                              f"VTYT ghi kèm DVKT {r['MA_DICH_VU']} nhưng hồ sơ không có DVKT này"))
+    return out
+
+
+@luat("DL.KH.0003", "Y lệnh nằm ngoài thời gian vào – ra của đợt điều trị", "Tự động",
+      "QĐ 130/4750/3176 – chi phí phát sinh ngoài đợt KCB (gồm sau tử vong)")
+def ngoai_thoi_gian(ctx):
+    out = []
+    for lk, h in ctx.hs.items():
+        vao, ra = tg(h.get("NGAY_VAO")), tg(h.get("NGAY_RA"))
+        if not vao or not ra:
+            continue
+        for r in ctx.dv[lk] + ctx.th[lk]:
+            t = tg(r.get("NGAY_YL"))
+            if t and (t < vao - timedelta(minutes=1) or t > ra + timedelta(minutes=1)) and r.get("MA_NHOM") != "15":
+                out.append(cb(h, r, so(r.get("THANH_TIEN_BH")),
+                              f"Y lệnh {t:%d/%m %H:%M} ngoài {vao:%d/%m %H:%M} – {ra:%d/%m %H:%M}"
+                              + (" (BN tử vong)" if h.get("KET_QUA_DTRI") == "5" else "")))
+    return out
+
+
+@luat("DL.THE", "Thẻ BHYT hết hạn hoặc chưa có hiệu lực khi vào viện", "Cần xem",
+      "Luật BHYT – thời hạn sử dụng thẻ")
+def the_het_han(ctx):
+    out = []
+    for lk, h in ctx.hs.items():
+        vao = tg(h.get("NGAY_VAO"))
+        tu, den = (h.get("GT_THE_TU") or "").split(";")[-1], (h.get("GT_THE_DEN") or "").split(";")[-1]
+        ra = tg(h.get("NGAY_RA"))
+        # thẻ gia hạn giữa đợt điều trị là bình thường; chỉ cảnh báo khi thẻ không phủ ngày ra hoặc hết hạn trước ngày vào
+        if vao and ra and tu and den and (den[:8] < vao.strftime("%Y%m%d") or tu[:8] > ra.strftime("%Y%m%d")):
+            out.append(cb(h, None, 0, f"Thẻ {tu}–{den}; đợt KCB {vao:%Y%m%d}–{ra:%Y%m%d}", gia_tri_lien_quan=so(h.get("T_BHTT"))))
+    return out
+
+
+@luat("DL.KH.0007", "Nhân viên y tế có y lệnh trong ngày nghỉ (học, ốm, công tác)", "Tự động",
+      "QĐ 130/4750/3176; khoản 3 Điều 13 TT 48/2017/TT-BYT (cần file danhmuc/nghi_phep.xlsx)")
+def bac_si_nghi(ctx):
+    nghi = ctx.dm.get("nghi_phep", [])
+    if not nghi:
+        return []
+    theo_bs = collections.defaultdict(list)
+    for n in nghi:
+        theo_bs[n["MA_BAC_SI"]].append(n)
+    out = []
+    for lk, h in ctx.hs.items():
+        for r in ctx.dv[lk] + ctx.th[lk]:
+            t = tg(r.get("NGAY_YL"))
+            if not t:
+                continue
+            for bs in (r.get("MA_BAC_SI") or "").split(";"):
+                for n in theo_bs.get(bs.strip(), []):
+                    if n["TU"] <= t.date() <= n["DEN"]:
+                        out.append(cb(h, r, so(r.get("THANH_TIEN_BH")), f"{bs} nghỉ {n['TU']:%d/%m}–{n['DEN']:%d/%m} ({n['LY_DO']})"))
+    return out
+
+
+@luat("CD.MAY", "DVKT thực hiện trên máy không có trong phụ lục hợp đồng", "Tự động",
+      "Hợp đồng KCB BHYT 2026 và phụ lục thiết bị (cần file danhmuc/may_hop_dong.xlsx)")
+def may_ngoai_hd(ctx):
+    may = ctx.dm.get("may_hop_dong")
+    if not may:
+        return []
+    out = []
+    for lk, h in ctx.hs.items():
+        for r in ctx.dv[lk]:
+            m = (r.get("MA_MAY") or "").strip()
+            if m and any(x.strip() not in may for x in m.split(";") if x.strip()):
+                out.append(cb(h, r, so(r.get("THANH_TIEN_BH")), f"Mã máy {m} không có trong phụ lục hợp đồng"))
+    return out
+
+
+
+@luat("CD.TK.0005", "XQ, CT, MRI không in phim (nội trú)", "Tự động",
+      "TT 39/2024/TT-BYT; CV 6155 của BHXH – trừ phần chi phí phim đã tính trong giá dịch vụ")
+def khong_in_phim(ctx, cd=None):
+    """Mức trừ/đơn vị lấy từ file 'ko in phim' BHXH đã gửi (danhmuc/mau_bhxh.json, mục tru_phim).
+    Dịch vụ chưa có trong bảng: mức trừ = 0, vẫn liệt kê để bổ sung."""
+    cd = cd or {}
+    bang = ctx.mau.get("tru_phim", {})
+    doi_tuong = (cd.get("DOI_TUONG") or "Nội trú").lower()
+    loai = ("03", "3", "04", "4", "09", "9") if doi_tuong.startswith(("nội", "noi")) else \
+        ("01", "1", "02", "2") if doi_tuong.startswith(("ngoại", "ngoai")) else None
+    chon = None
+    if cd.get("MA_A"):
+        from .kieuluat import bien_dich
+        chon = bien_dich(cd["MA_A"])
+    out = []
+    for lk, h in ctx.hs.items():
+        if loai and h.get("MA_LOAI_KCB") not in loai:
+            continue
+        for r in ctx.dv[lk]:
+            if r.get("MA_NHOM") != "2":
+                continue
+            k = f"{r.get('MA_DICH_VU')}|{so(r.get('DON_GIA_BV')):.0f}"
+            muc = bang.get(k)
+            if not muc:  # thử theo mã, bỏ qua giá
+                muc = next((v for kk, v in bang.items() if kk.split("|")[0] == r.get("MA_DICH_VU")), None)
+            if not muc and not (chon and chon(r)):
+                continue
+            don_vi = muc[0] if muc else 0
+            gt = don_vi * so(r.get("SO_LUONG")) * so(r.get("TYLE_TT_DV") or 100) / 100
+            out.append(cb(h, r, gt, muc[1] if muc else "Chưa có mức trừ phim cho dịch vụ này",
+                          them={"Giảm trư": round(gt), "Ghi chú": muc[1] if muc else ""}))
+    return out

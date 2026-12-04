@@ -1,0 +1,272 @@
+"""Sổ chuyên đề: danhmuc/chuyen_de.xlsx. Phòng KHTH thêm/sửa/tắt chuyên đề ở đây, không cần sửa code."""
+import inspect
+import os
+
+import openpyxl
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.worksheet.datavalidation import DataValidation
+
+from . import kieuluat, luat
+
+COT = ["BAT", "MA_CD", "TEN_CD", "NHOM", "KIEU", "DOI_TUONG", "MA_A", "MA_B", "PHAM_VI", "NGUONG",
+       "DON_VI_NGUONG", "MA_BENH", "CACH_TRU", "GIA_THAY_THE", "LY_DO", "CAN_CU", "TEN_FILE", "GHI_CHU"]
+
+GIAI_THICH = {
+    "BAT": "Có = chạy; Không = tạm tắt",
+    "MA_CD": "Mã chuyên đề, ghi đúng như BHXH (VD XN.TK.0002)",
+    "TEN_CD": "Tên chuyên đề",
+    "NHOM": "Tự động / Cần xem / Nhắc",
+    "KIEU": "Kiểu luật – xem sheet HuongDan",
+    "DOI_TUONG": "Tất cả / Nội trú / Ngoại trú",
+    "MA_A": "Chi phí bị kiểm tra (bị trừ) – cú pháp ở sheet HuongDan",
+    "MA_B": "Chi phí liên quan (điều kiện)",
+    "PHAM_VI": "Cùng y lệnh / Cùng ngày / ±1 ngày / Trong đợt; thêm chữ 'gộp mã' để cộng chung các mã",
+    "NGUONG": "Số: SL tối đa, hoặc khoảng cách tối thiểu",
+    "DON_VI_NGUONG": "ngày / giờ (cho KHOANG_CACH)",
+    "MA_BENH": "Mã ICD được thanh toán, cách nhau ; (C34 = mọi mã bắt đầu C34)",
+    "CACH_TRU": "Toàn bộ / Chênh lệch giá / Mức cố định / Không tính tiền",
+    "GIA_THAY_THE": "Giá mã đúng (Chênh lệch giá) hoặc mức trừ 1 đơn vị (Mức cố định)",
+    "LY_DO": "Lý do in ra file",
+    "CAN_CU": "Căn cứ pháp lý",
+    "TEN_FILE": "Tên file kết quả (để trống = theo mẫu BHXH)",
+    "GHI_CHU": "Ghi chú nội bộ",
+}
+
+CQ_THUOC = "ten:omnipaque|xenetix|ultravist|iopami|iohexol|iopromid|iobitridol|iodixanol|visipaque|telebrix"
+VTYT_TT = "nhom:10&ten:bơm tiêm|kim tiêm|dây truyền|kim luồn"
+
+# (BAT, MA_CD, TEN, NHOM, KIEU, DOI_TUONG, MA_A, MA_B, PHAM_VI, NGUONG, DV_NGUONG, MA_BENH, CACH_TRU, GIA, LY_DO, CAN_CU, GHI_CHU)
+MAC_DINH = [
+    ("Có", "CD.TK.0005", "XQ, CT, MRI không in phim (nội trú)", "Tự động", "DAC_THU", "Nội trú", "", "", "", "", "", "", "", "",
+     "Chi phí chẩn đoán hình ảnh không in phim", "TT 39/2024/TT-BYT; CV 6155 BHXH",
+     "Mức trừ/đơn vị học từ file 'ko in phim' của BHXH. Muốn cả ngoại trú: đổi DOI_TUONG = Tất cả"),
+    ("Có", "KT221", "Giường thống kê thừa", "Tự động", "DAC_THU", "Nội trú", "", "", "", "", "", "", "", "",
+     "Giường thống kê thanh toán nhiều hơn số ngày điều trị",
+     "Điểm a, b khoản 1 Điều 4c TT 35/2016 (sửa bởi TT 39/2024)", "Quy tắc +1 ngày ở cau_hinh.json – CẦN XÁC NHẬN"),
+    ("Có", "XN.TK.0002", "Xét nghiệm Giải phẫu bệnh thống kê thừa", "Tự động", "VUOT_SO_LUONG", "Tất cả",
+     "25.*&!ten:hóa mô miễn dịch|hoá mô miễn dịch", "", "Cùng ngày", 1, "", "", "Toàn bộ", "",
+     "Thống kê thanh toán giải phẫu bệnh không đúng điều kiện TT 39/2024", "STT 46 Danh mục 2 TT 39/2024/TT-BYT",
+     "Mã 25.* = chuyên khoa GPB; không tính nhuộm HMMD (tính theo dấu ấn)"),
+    ("Có", "KT01_19", "Nội soi đại trực tràng + Gây mê khác", "Tự động", "CUNG_NGAY", "Tất cả",
+     "02.0259.*;02.0262.*", "09.9000.1894_BS", "Cùng ngày", "", "", "", "Chênh lệch giá", 677500,
+     "DVKT nằm trong quy trình của DVKT khác", "Quy trình 45, 46, 50, 52-55 QĐ 3805/QĐ-BYT", "Giá thay thế = mã NS có gây mê"),
+    ("Có", "DV.AG.0005_5", "Hoá trị liên tục tính 2 ngày liền nhau", "Cần xem", "DAC_THU", "Tất cả", "12.0366.1165", "", "", "", "", "", "", "",
+     "Thống kê thanh toán thừa số lượng", "QĐ 3338/QĐ-BYT ngày 09/09/2013", "CẦN XÁC NHẬN cách BHXH tính"),
+    ("Có", "CD.TK.0002", "Chụp XQ ngực 2 tư thế thống kê sai", "Tự động", "CUNG_NGAY", "Tất cả",
+     "18.0120.0028", "18.0119.0028", "Cùng ngày", "", "", "", "Toàn bộ", "",
+     "Áp sai giá: dịch vụ chụp XQ ngực thẳng nghiêng có giá cho quy trình chụp 2 tư thế", "TT 23/2024/TT-BYT", ""),
+    ("Có", "CD.TK.0004", "Chụp XQ khớp vai 2 tư thế thống kê sai", "Tự động", "CUNG_NGAY", "Tất cả",
+     "18.0101.0028", "18.0100.0028", "Cùng ngày", "", "", "", "Toàn bộ", "",
+     "Áp sai giá: dịch vụ chụp XQ vai thẳng nghiêng có giá cho quy trình chụp 2 tư thế", "TT 23/2024/TT-BYT", ""),
+    ("Có", "KT217", "Siêu âm ổ bụng cùng SA hệ tiết niệu / tử cung phần phụ", "Tự động", "CUNG_NGAY", "Tất cả",
+     r"ten:^Siêu âm ổ bụng \(gan", "ten:^Siêu âm (hệ tiết niệu|tử cung phần phụ)", "Cùng ngày", "", "", "", "Toàn bộ", "",
+     "DVKT nằm trong quy trình của DVKT khác", "Điểm a khoản 4 Điều 4 TT 35/2016; STT 73 QĐ 3805/QĐ-BYT", ""),
+    ("Có", "KT226", "Hồng cầu lưới cùng ngày huyết đồ, tuỷ đồ", "Tự động", "CUNG_NGAY", "Tất cả",
+     "ten:hồng cầu lưới", "ten:huyết đồ|tủy đồ|tuỷ đồ|tế bào học tủy xương", "Cùng ngày", "", "", "", "Toàn bộ", "",
+     "DVKT nằm trong quy trình của DVKT khác", "Điểm a khoản 4 Điều 4 TT 35/2016; QĐ 4401, QĐ 3336/QĐ-BYT", ""),
+    ("Có", "XN.CN.0001", "Khí máu làm đồng thời Điện giải đồ, Lactat, Calci ion", "Tự động", "CUNG_NGAY", "Tất cả",
+     "ten:Điện giải đồ|Định lượng Lactat|Calci ion", "ten:Khí máu", "Cùng y lệnh", "", "", "", "Toàn bộ", "",
+     "Xét nghiệm có kết quả từ việc thực hiện DVKT khác", "Điểm b khoản 4 Điều 4 TT 35/2016/TT-BYT", ""),
+    ("Có", "XN.TK.0008", "Phản ứng hoà hợp nhiều hơn số túi máu", "Tự động", "DAC_THU", "Tất cả", "", "", "", "", "", "", "", "",
+     "Thống kê thanh toán thừa XN phản ứng hoà hợp", "Khoản 5 Điều 43 TT 26/2013/TT-BYT", ""),
+    ("Có", "PT.TK.0002", "Phẫu thuật gây tê thanh toán giá gây mê", "Tự động", "DAC_THU", "Tất cả", "", "", "", "", "", "", "", "",
+     "PP_VO_CAM khác 1 (gây mê) nhưng thanh toán giá gây mê", "Phụ lục VI TT 21/2024/TT-BYT; CV 1731/BHXH-GĐĐT",
+     "Tính tiền cần danhmuc/gia_gay_te.xlsx"),
+    ("Có", "VT.SQ.0006_4", "VTYT tiêm truyền cùng ngày Truyền hoá chất", "Tự động", "CUNG_NGAY", "Tất cả",
+     VTYT_TT, "ten:Truyền hóa chất|Truyền hoá chất", "Cùng ngày", "", "", "", "Toàn bộ", "",
+     "VTYT đã kết cấu trong giá DVKT Truyền hoá chất tĩnh mạch", "Quyết định phê duyệt giá", ""),
+    ("Có", "VT.SQ.0003", "VTYT nội trú ngày không có thuốc tiêm", "Tự động", "PHAI_DI_KEM", "Nội trú",
+     VTYT_TT, "duong:2.*;!nhom:10&ten:Truyền|tiêm", "Cùng ngày", "", "", "", "Toàn bộ", "",
+     "Thống kê thanh toán thừa VTYT tiêm truyền ở BN nội trú không sử dụng thuốc tiêm", "TT 23/2024/TT-BYT", ""),
+    ("Có", "TH.CC.0005", "Thuốc cản quang không có DVKT dùng cản quang", "Tự động", "PHAI_DI_KEM", "Tất cả",
+     CQ_THUOC, "ten:có tiêm|tiêm thuốc cản quang|có thuốc cản quang|chất tương phản|chụp.*mạch|nút mạch|số hóa xóa nền|xoá nền|niệu đồ|đường mật",
+     "±1 ngày", "", "", "", "Toàn bộ", "",
+     "Thanh toán thừa thuốc cản quang khi không thực hiện DVKT 'chưa bao gồm thuốc cản quang'", "TT 23/2024/TT-BYT", ""),
+    ("Có", "KT183", "Chụp CT có thuốc cản quang nhưng không dùng thuốc", "Tự động", "PHAI_DI_KEM", "Tất cả",
+     "nhom:2&ten:cắt lớp vi tính.*(có tiêm|có thuốc cản quang)&!ten:không tiêm|không có thuốc", CQ_THUOC,
+     "Trong đợt", "", "", "", "Không tính tiền", "",
+     "Áp sai tên và giá DVKT chụp CLVT không dùng thuốc thành có dùng thuốc", "Quyết định phê duyệt giá", ""),
+    ("Có", "KT93", "Pro-calcitonin lặp lại dưới 24 giờ", "Tự động", "KHOANG_CACH", "Tất cả",
+     "ten:calcitonin", "", "", 24, "giờ", "", "Toàn bộ", "",
+     "Xét nghiệm Pro-Calcitonin không đúng quy định TT 39/2024", "STT 8 Danh mục 1 TT 39/2024/TT-BYT", ""),
+    ("Có", "TH.KC.0003", "Thuốc Zoledronic sử dụng tần suất cao", "Cần xem", "KHOANG_CACH", "Tất cả",
+     "ten:zoledron|zometa", "", "", 21, "ngày", "", "Toàn bộ", "",
+     "Chỉ định sử dụng thuốc không theo hướng dẫn sử dụng thuốc", "HDSD thuốc; TT 20/2022/TT-BYT",
+     "Cần dữ liệu các tháng trước mới so được"),
+    ("Có", "XN.KH.0002", "Định nhóm máu ABO, Rh sai chỉ định", "Cần xem", "PHAI_DI_KEM", "Tất cả",
+     "ten:Định nhóm máu", "nhom:7;nhom:8;ten:truyền máu|khối hồng cầu|tiểu cầu|huyết tương", "Trong đợt", "", "", "", "Toàn bộ", "",
+     "Chỉ định định nhóm máu ABO, Rh(D) với BN không truyền máu, phẫu thuật trong đợt", "QĐ 4410/QĐ-BYT ngày 9/11/2012", ""),
+    ("Có", "CD.TK.0001", "Chụp CT 64-128 dãy nhiều lần trong ngày", "Cần xem", "VUOT_SO_LUONG", "Tất cả",
+     "nhom:2&ten:cắt lớp vi tính.*64", "", "Cùng ngày (gộp mã)", 1, "", "", "Không tính tiền", "",
+     "Chụp CT 64-128 dãy nhiều lần trong ngày y lệnh", "TT 39/2024/TT-BYT", ""),
+    ("Có", "XN.TK.0001", "Thừa xét nghiệm, thủ thuật ở BN ngoại trú", "Cần xem", "VUOT_SO_LUONG", "Ngoại trú",
+     "nhom:1&!25.*;nhom:8&!25.*;nhom:18&!25.*", "", "Cùng ngày", 1, "", "", "Toàn bộ", "",
+     "Thống kê thanh toán thừa số lượng", "QĐ 130, 4750, 3176/QĐ-BYT", ""),
+    ("Có", "DV.TK.0008", "DVKT nội trú làm nhiều lần trong cùng ngày", "Cần xem", "VUOT_SO_LUONG", "Nội trú",
+     "ten:sinh thiết|chọc hút|tế bào học&!25.*&!ten:hóa mô miễn dịch|cắt lạnh", "", "Cùng ngày", 1, "", "", "Toàn bộ", "",
+     "Thống kê thanh toán thừa số lượng DVKT trong ngày y lệnh", "QĐ 3176/QĐ-BYT", ""),
+    ("Có", "KT08", "PTTT lần 2 trở đi trong cùng ngày", "Cần xem", "DAC_THU", "Tất cả", "", "", "", "", "", "", "", "",
+     "Thanh toán sai tỷ lệ PTTT thứ 2 trở đi", "Khoản 2 Điều 4d TT 35/2016 (sửa bởi TT 39/2024)", "Tỷ lệ 50%/80% – CẦN XÁC NHẬN"),
+    ("Có", "XN.TK.0009", "Xét nghiệm LDL nội suy", "Cần xem", "DAC_THU", "Tất cả", "", "", "", "", "", "", "", "",
+     "Giảm trừ XN LDL do có kết quả tính từ XN khác", "Điểm b khoản 4 Điều 4 TT 35/2016", ""),
+    ("Có", "NV.TK.0001", "Bác sĩ phẫu thuật trùng thời gian", "Cần xem", "DAC_THU", "Tất cả", "", "", "", "", "", "", "", "",
+     "PTV chính tham gia nhiều ca trùng hoặc xen kẽ thời gian", "", ""),
+    ("Có", "DL.KC.0001", "Trùng dữ liệu XML", "Tự động", "DAC_THU", "Tất cả", "", "", "", "", "", "", "", "",
+     "Thống kê thanh toán thừa các đợt KCB", "QĐ 130, 4750, 3176/QĐ-BYT", ""),
+    ("Có", "VT.SQ.0005", "VTYT ngoài giá gắn DVKT không có trong hồ sơ", "Cần xem", "DAC_THU", "Tất cả", "", "", "", "", "", "", "", "",
+     "Thống kê thanh toán thừa VTYT ngoài giá PTTT", "TT 23/2024/TT-BYT", ""),
+    ("Có", "DL.KH.0003", "Y lệnh ngoài thời gian đợt điều trị", "Tự động", "DAC_THU", "Tất cả", "", "", "", "", "", "", "", "",
+     "Phát sinh chi phí ngoài thời gian KCB (kể cả sau tử vong)", "QĐ 130, 4750, 3176/QĐ-BYT", ""),
+    ("Có", "DL.THE", "Thẻ BHYT không còn hạn trong đợt KCB", "Cần xem", "DAC_THU", "Tất cả", "", "", "", "", "", "", "", "",
+     "", "Luật BHYT", ""),
+    ("Có", "DL.KH.0007", "NVYT KCB trong thời gian nghỉ", "Tự động", "DAC_THU", "Tất cả", "", "", "", "", "", "", "", "",
+     "Thanh toán chỉ định trong ngày NVYT chấm công nghỉ", "QĐ 130, 4750, 3176/QĐ-BYT", "Cần danhmuc/nghi_phep.xlsx"),
+    ("Có", "CD.MAY", "DVKT trên máy không có trong PLHĐ", "Tự động", "DAC_THU", "Tất cả", "", "", "", "", "", "", "", "",
+     "Máy không có trong phụ lục hợp đồng", "Hợp đồng KCB BHYT 2026", "Cần danhmuc/may_hop_dong.xlsx"),
+    # Chờ thông tư – điền MA_A, MA_BENH rồi đổi BAT = Có
+    ("Không", "XN.SC.0011", "Marker ung thư sai chỉ định", "Cần xem", "THEO_BENH", "Tất cả", "", "", "", "", "", "", "Toàn bộ", "",
+     "Xét nghiệm không đúng điều kiện TT 39/2024", "TT 39/2024/TT-BYT", "CHỜ THÔNG TƯ: điền mã từng marker + mã bệnh được phép"),
+    ("Không", "CD.KC.0003", "PET/CT sai quy định", "Cần xem", "THEO_BENH", "Tất cả", "", "", "", "", "", "", "Toàn bộ", "",
+     "Chụp PET/CT không đúng quy định TT 39/2024", "TT 39/2024/TT-BYT", "CHỜ THÔNG TƯ"),
+]
+
+
+def tao_file(duong_dan):
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "ChuyenDe"
+    ws.append(COT)
+    ws.append([GIAI_THICH[c] for c in COT])
+    for r in MAC_DINH:
+        bat, ma, ten, nhom, kieu, dt, a, b, pv, ng, dvng, benh, ct, gia, lydo, cc, gc = r
+        ws.append([bat, ma, ten, nhom, kieu, dt, a, b, pv, ng, dvng, benh, ct, gia, lydo, cc, "", gc])
+    for c in ws[1]:
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="1F4E78")
+    for c in ws[2]:
+        c.font = Font(italic=True, color="666666", size=9)
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+    rong = dict(BAT=6, MA_CD=13, TEN_CD=40, NHOM=10, KIEU=16, DOI_TUONG=11, MA_A=42, MA_B=42, PHAM_VI=16,
+                NGUONG=8, DON_VI_NGUONG=8, MA_BENH=20, CACH_TRU=15, GIA_THAY_THE=12, LY_DO=40, CAN_CU=40,
+                TEN_FILE=20, GHI_CHU=40)
+    for i, c in enumerate(COT, 1):
+        ws.column_dimensions[openpyxl.utils.get_column_letter(i)].width = rong[c]
+    ws.freeze_panes = "C3"
+    for cot, ds in (("A", "Có,Không"), ("D", "Tự động,Cần xem,Nhắc"),
+                    ("E", ",".join(list(kieuluat.KIEU) + ["DAC_THU"])), ("F", "Tất cả,Nội trú,Ngoại trú"),
+                    ("I", "Cùng y lệnh,Cùng ngày,±1 ngày,Trong đợt,Cùng ngày (gộp mã)"),
+                    ("M", "Toàn bộ,Chênh lệch giá,Mức cố định,Không tính tiền")):
+        dv = DataValidation(type="list", formula1=f'"{ds}"', allow_blank=True)
+        ws.add_data_validation(dv)
+        dv.add(f"{cot}3:{cot}500")
+    hd = wb.create_sheet("HuongDan")
+    for dong in HUONG_DAN.strip("\n").split("\n"):
+        hd.append([dong])
+    hd.column_dimensions["A"].width = 150
+    for c in hd["A"]:
+        c.alignment = Alignment(wrap_text=True)
+        if c.value and c.value.isupper():
+            c.font = Font(bold=True)
+    wb.save(duong_dan)
+
+
+HUONG_DAN = """
+CÁCH THÊM / SỬA CHUYÊN ĐỀ
+1. Mỗi chuyên đề là 1 dòng trong sheet ChuyenDe. Dòng 2 là chú thích, không xoá.
+2. Thêm chuyên đề: chép một dòng có cùng KIỂU làm mẫu, sửa MA_CD, TEN_CD, MA_A, MA_B, ngưỡng, căn cứ.
+3. Tạm tắt: đổi BAT thành Không. Không xoá dòng để còn lịch sử.
+4. Lưu file, mở phần mềm, vào mục 'Chuyên đề' bấm Kiểm tra: phần mềm báo dòng nào sai cú pháp.
+5. Mã DAC_THU là luật có lập trình riêng (giường thừa, không in phim...). Chỉ sửa được tên, nhóm, căn cứ, đối tượng, bật/tắt.
+
+CÁC KIỂU LUẬT
+CUNG_NGAY – chi phí A bị trừ khi trong phạm vi có chi phí B. VD: Siêu âm ổ bụng (A) cùng ngày Siêu âm hệ tiết niệu (B). CACH_TRU = 'Chênh lệch giá' thì trừ (A + B − GIA_THAY_THE), dùng khi phải gộp về 1 mã đúng.
+PHAI_DI_KEM – chi phí A bị trừ khi trong phạm vi KHÔNG có chi phí B. VD: thuốc cản quang (A) không có chụp có tiêm (B).
+VUOT_SO_LUONG – tổng số lượng của A trong ngày (hoặc trong đợt) vượt NGUONG thì trừ phần vượt. VD: GPB ≥ 2 lần/ngày, NGUONG = 1.
+KHOANG_CACH – A làm lại cách lần trước (cùng người bệnh, kể cả đợt trước trong dữ liệu đã nhập) dưới NGUONG ngày/giờ.
+THEO_BENH – A chỉ được thanh toán khi hồ sơ có mã bệnh (chính hoặc kèm theo) thuộc cột MA_BENH. Dùng cho marker, PET/CT, thuốc theo TT 20...
+TRU_CO_DINH – mọi dòng A (đúng đối tượng) đều bị trừ: toàn bộ, hoặc GIA_THAY_THE × số lượng nếu CACH_TRU = 'Mức cố định'.
+DAC_THU – luật lập trình riêng, phải nhờ người viết phần mềm.
+
+CÚ PHÁP Ô MA_A, MA_B
+18.0119.0028 – đúng 1 mã. 25.* – mọi mã bắt đầu bằng 25.
+ten:hồng cầu lưới – tên chi phí có chứa cụm chữ; ten:huyết đồ|tủy đồ – chứa 1 trong các cụm.
+nhom:10 – theo nhóm chi phí (1 XN, 2 CĐHA, 4 thuốc, 7 máu, 8 phẫu thuật, 10 VTYT, 15 giường, 18 thủ thuật).
+duong:2.* – thuốc theo đường dùng (2.* = tiêm, truyền). bang:xml2 – chỉ thuốc.
+truong:PP_VO_CAM=4| – trường bất kỳ trong XML có giá trị nằm trong danh sách.
+Dấu ; = HOẶC. Dấu & = VÀ. Dấu ! đứng trước = KHÔNG. VD: 25.*&!ten:hóa mô miễn dịch = mã 25.* nhưng không phải nhuộm HMMD.
+
+MỖI QUÝ KHI NHẬN FILE BHXH MỚI
+Vào mục 'Học mẫu BHXH', chọn thư mục file BHXH gửi. Phần mềm học tên file, thứ tự cột, tên khoa, mức trừ phim để file xuất ra giống file BHXH.
+Chuyên đề mới mà BHXH đặt ra: thêm 1 dòng ở sheet này với đúng MA_CD của BHXH.
+"""
+
+
+def doc(duong_dan):
+    """Trả về (danh sách chuyên đề, danh sách lỗi)."""
+    if not os.path.exists(duong_dan):
+        tao_file(duong_dan)
+    wb = openpyxl.load_workbook(duong_dan, data_only=True)
+    ws = wb["ChuyenDe"] if "ChuyenDe" in wb.sheetnames else wb.worksheets[0]
+    rows = list(ws.iter_rows(values_only=True))
+    tieu_de = [str(c or "").strip().upper() for c in rows[0]]
+    ds, loi = [], []
+    for so_dong, r in enumerate(rows[2:], 3):
+        cd = {tieu_de[i]: (r[i] if i < len(r) else None) for i in range(len(tieu_de)) if tieu_de[i]}
+        if not cd.get("MA_CD"):
+            continue
+        cd = {k: (v.strip() if isinstance(v, str) else v) for k, v in cd.items()}
+        cd["_DONG"] = so_dong
+        bat = str(cd.get("BAT") or "Có").lower().startswith(("c", "y", "1"))
+        cd["_BAT"] = bat
+        kieu = str(cd.get("KIEU") or "").upper()
+        cd["KIEU"] = kieu
+        van_de = []
+        if kieu == "DAC_THU":
+            if cd["MA_CD"] not in {L["ma"] for L in luat.LUAT}:
+                van_de.append(f"không có luật lập trình sẵn cho mã {cd['MA_CD']}")
+        elif kieu in kieuluat.KIEU:
+            if not cd.get("MA_A"):
+                van_de.append("thiếu MA_A")
+            if kieu in ("CUNG_NGAY", "PHAI_DI_KEM") and not cd.get("MA_B"):
+                van_de.append("thiếu MA_B")
+            if kieu == "THEO_BENH" and not cd.get("MA_BENH"):
+                van_de.append("thiếu MA_BENH")
+            if kieu in ("VUOT_SO_LUONG", "KHOANG_CACH") and cd.get("NGUONG") in (None, ""):
+                van_de.append("thiếu NGUONG")
+            for k in ("MA_A", "MA_B"):
+                try:
+                    kieuluat.bien_dich(cd.get(k))
+                except Exception as e:
+                    van_de.append(f"{k} sai cú pháp: {e}")
+        else:
+            van_de.append(f"KIEU '{cd.get('KIEU')}' không hợp lệ")
+        if van_de and bat:
+            loi.append(f"Dòng {so_dong} ({cd['MA_CD']}): " + "; ".join(van_de))
+        cd["_LOI"] = "; ".join(van_de)
+        ds.append(cd)
+    return ds, loi
+
+
+def chay(ctx, ds_cd):
+    """Chạy các chuyên đề đang bật. Trả về {MA_CD: (meta, danh sách cảnh báo, lỗi)}."""
+    dac_thu = {L["ma"]: L for L in luat.LUAT}
+    kq = {}
+    for cd in ds_cd:
+        if not cd["_BAT"]:
+            continue
+        L = dac_thu.get(cd["MA_CD"], {})
+        meta = dict(ma=cd["MA_CD"], ten=cd.get("TEN_CD") or L.get("ten", ""), nhom=cd.get("NHOM") or L.get("nhom", "Cần xem"),
+                    can_cu=cd.get("CAN_CU") or L.get("can_cu", ""), ly_do=cd.get("LY_DO") or "", ten_file=cd.get("TEN_FILE"))
+        if cd["_LOI"]:
+            kq[cd["MA_CD"]] = (meta, [], cd["_LOI"])
+            continue
+        try:
+            if cd["KIEU"] == "DAC_THU":
+                fn = L["fn"]
+                ds = fn(ctx, cd) if len(inspect.signature(fn).parameters) > 1 else fn(ctx)
+            else:
+                ds = kieuluat.KIEU[cd["KIEU"]](ctx, cd)
+            kq[cd["MA_CD"]] = (meta, ds, None)
+        except Exception as e:
+            kq[cd["MA_CD"]] = (meta, [], repr(e))
+    return kq

@@ -1,0 +1,77 @@
+"""Đọc cấu hình và các danh mục bổ sung (file Excel do BV cung cấp, không bắt buộc)."""
+import json
+import os
+from datetime import datetime, date
+
+import openpyxl
+
+
+def doc_cau_hinh(thu_muc_dm):
+    with open(os.path.join(thu_muc_dm, "cau_hinh.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _doc_bang(duong_dan):
+    """Đọc sheet đầu tiên: dòng 1 là tiêu đề. Trả về list dict (tiêu đề viết hoa)."""
+    wb = openpyxl.load_workbook(duong_dan, read_only=True, data_only=True)
+    ws = wb.worksheets[0]
+    it = ws.iter_rows(values_only=True)
+    tieu_de = [str(c or "").strip().upper() for c in next(it, [])]
+    ds = []
+    for r in it:
+        if any(c not in (None, "") for c in r):
+            ds.append({tieu_de[i]: r[i] for i in range(min(len(tieu_de), len(r)))})
+    return ds
+
+
+def _ngay(x):
+    if isinstance(x, datetime):
+        return x.date()
+    if isinstance(x, date):
+        return x
+    s = str(x or "").strip()
+    for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%Y%m%d"):
+        try:
+            return datetime.strptime(s[:10], fmt).date()
+        except ValueError:
+            pass
+    return None
+
+
+def doc_danh_muc(thu_muc_dm):
+    dm = {}
+    p = os.path.join(thu_muc_dm, "nghi_phep.xlsx")
+    if os.path.exists(p):
+        dm["nghi_phep"] = []
+        for r in _doc_bang(p):
+            tu, den = _ngay(r.get("TU_NGAY")), _ngay(r.get("DEN_NGAY"))
+            if r.get("MA_BAC_SI") and tu and den:
+                dm["nghi_phep"].append(dict(MA_BAC_SI=str(r["MA_BAC_SI"]).strip(), TU=tu, DEN=den,
+                                            LY_DO=str(r.get("LY_DO") or "")))
+    p = os.path.join(thu_muc_dm, "may_hop_dong.xlsx")
+    if os.path.exists(p):
+        dm["may_hop_dong"] = {str(r["MA_MAY"]).strip() for r in _doc_bang(p) if r.get("MA_MAY")}
+    p = os.path.join(thu_muc_dm, "gia_gay_te.xlsx")
+    if os.path.exists(p):
+        dm["gia_gay_te"] = {}
+        for r in _doc_bang(p):
+            try:
+                dm["gia_gay_te"][str(r["MA_DICH_VU"]).strip()] = float(r["DON_GIA_GAY_TE"])
+            except (KeyError, TypeError, ValueError):
+                pass
+    return dm
+
+
+def tao_file_mau(thu_muc_dm):
+    """Tạo file mẫu (rỗng) để BV điền, nếu chưa có."""
+    mau = {
+        "nghi_phep_MAU.xlsx": ["MA_BAC_SI", "HO_TEN", "TU_NGAY", "DEN_NGAY", "LY_DO"],
+        "may_hop_dong_MAU.xlsx": ["MA_MAY", "TEN_MAY", "GHI_CHU"],
+        "gia_gay_te_MAU.xlsx": ["MA_DICH_VU", "TEN_DICH_VU", "DON_GIA_GAY_TE"],
+    }
+    for ten, cot in mau.items():
+        p = os.path.join(thu_muc_dm, ten)
+        if not os.path.exists(p):
+            wb = openpyxl.Workbook()
+            wb.active.append(cot)
+            wb.save(p)

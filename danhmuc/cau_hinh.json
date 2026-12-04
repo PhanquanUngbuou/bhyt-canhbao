@@ -1,0 +1,20 @@
+{
+  "_ghi_chu": "Tham số các luật. Sửa được bằng Notepad/TextEdit. Mã DVKT theo danh mục của BV 01916.",
+  "giuong": {
+    "_ghi_chu": "Số ngày giường tối đa = ngày ra - ngày vào nội trú; cộng thêm 1 nếu MA_LOAI_RV hoặc KET_QUA_DTRI nằm trong danh sách dưới. Phòng KHTH cần đối chiếu điểm a, b khoản 1 Điều 4c TT 35/2016 (sửa bởi TT 39/2024) rồi chỉnh lại.",
+    "cong_1_khi_ma_loai_rv": ["2", "3", "4"],
+    "cong_1_khi_ket_qua_dtri": ["5"]
+  },
+  "ma_dv": {
+    "hoa_tri_lien_tuc": ["12.0366.1165"],
+    "noi_soi_dai_trang_khong_me": ["02.0259", "02.0262"],
+    "gay_me_khac": ["09.9000.1894_BS"],
+    "gia_noi_soi_dai_trang_co_me": 677500,
+    "xq_nguc_thang": ["18.0119.0028"],
+    "xq_nguc_nghieng": ["18.0120.0028"],
+    "xq_vai_thang": ["18.0100.0028"],
+    "xq_vai_nghieng": ["18.0101.0028"]
+  },
+  "pttt_khong_tinh_ty_le": "Truyền hóa chất|Truyền hoá chất|Hóa trị|Hoá trị|Thay băng|Gây mê khác|Hút đờm|Thông khí|Thở máy",
+  "zoledronic_khoang_cach_ngay": 21
+}

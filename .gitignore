@@ -1,0 +1,19 @@
+# Dữ liệu người bệnh và kết quả soát – KHÔNG BAO GIỜ đưa lên mạng
+dulieu/
+ketqua/
+XML_dau_vao/
+*.xml
+*.zip
+*.db
+
+# Danh mục nội bộ của bệnh viện (chỉ đưa file mẫu *_MAU.xlsx)
+danhmuc/nghi_phep.xlsx
+danhmuc/may_hop_dong.xlsx
+danhmuc/gia_gay_te.xlsx
+
+# Môi trường Python
+.venv/
+__pycache__/
+*.pyc
+~$*
+.DS_Store

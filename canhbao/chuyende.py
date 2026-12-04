@@ -9,7 +9,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from . import kieuluat, luat
 
 COT = ["BAT", "MA_CD", "TEN_CD", "NHOM", "KIEU", "DOI_TUONG", "MA_A", "MA_B", "PHAM_VI", "NGUONG",
-       "DON_VI_NGUONG", "MA_BENH", "CACH_TRU", "GIA_THAY_THE", "LY_DO", "CAN_CU", "TEN_FILE", "GHI_CHU"]
+       "DON_VI_NGUONG", "MA_BENH", "CACH_TRU", "GIA_THAY_THE", "LY_DO", "CAN_CU", "TEN_FILE", "GHI_CHU", "DANH_DAU"]
 
 GIAI_THICH = {
     "BAT": "Có = chạy; Không = tạm tắt",
@@ -30,6 +30,7 @@ GIAI_THICH = {
     "CAN_CU": "Căn cứ pháp lý",
     "TEN_FILE": "Tên file kết quả (để trống = theo mẫu BHXH)",
     "GHI_CHU": "Ghi chú nội bộ",
+    "DANH_DAU": "Nhãn in ra cột Danh_dau (khi 1 chuyên đề có nhiều dòng, VD marker: bieumo, vu...)",
 }
 
 CQ_THUOC = "ten:omnipaque|xenetix|ultravist|iopami|iohexol|iopromid|iobitridol|iodixanol|visipaque|telebrix"
@@ -148,7 +149,7 @@ def tao_file(duong_dan):
         c.alignment = Alignment(wrap_text=True, vertical="top")
     rong = dict(BAT=6, MA_CD=13, TEN_CD=40, NHOM=10, KIEU=16, DOI_TUONG=11, MA_A=42, MA_B=42, PHAM_VI=16,
                 NGUONG=8, DON_VI_NGUONG=8, MA_BENH=20, CACH_TRU=15, GIA_THAY_THE=12, LY_DO=40, CAN_CU=40,
-                TEN_FILE=20, GHI_CHU=40)
+                TEN_FILE=20, GHI_CHU=40, DANH_DAU=14)
     for i, c in enumerate(COT, 1):
         ws.column_dimensions[openpyxl.utils.get_column_letter(i)].width = rong[c]
     ws.freeze_panes = "C3"
@@ -173,6 +174,7 @@ def tao_file(duong_dan):
 HUONG_DAN = """
 CÁCH THÊM / SỬA CHUYÊN ĐỀ
 1. Mỗi chuyên đề là 1 dòng trong sheet ChuyenDe. Dòng 2 là chú thích, không xoá.
+   Một chuyên đề cần nhiều điều kiện (VD marker: mỗi marker 1 nhóm bệnh) thì khai nhiều dòng cùng MA_CD; kết quả gộp vào 1 file.
 2. Thêm chuyên đề: chép một dòng có cùng KIỂU làm mẫu, sửa MA_CD, TEN_CD, MA_A, MA_B, ngưỡng, căn cứ.
 3. Tạm tắt: đổi BAT thành Không. Không xoá dòng để còn lịch sử.
 4. Lưu file, mở phần mềm, vào mục 'Chuyên đề' bấm Kiểm tra: phần mềm báo dòng nào sai cú pháp.
@@ -258,7 +260,7 @@ def chay(ctx, ds_cd):
         meta = dict(ma=cd["MA_CD"], ten=cd.get("TEN_CD") or L.get("ten", ""), nhom=cd.get("NHOM") or L.get("nhom", "Cần xem"),
                     can_cu=cd.get("CAN_CU") or L.get("can_cu", ""), ly_do=cd.get("LY_DO") or "", ten_file=cd.get("TEN_FILE"))
         if cd["_LOI"]:
-            kq[cd["MA_CD"]] = (meta, [], cd["_LOI"])
+            _gop(kq, cd["MA_CD"], meta, [], cd["_LOI"])
             continue
         try:
             if cd["KIEU"] == "DAC_THU":
@@ -266,7 +268,19 @@ def chay(ctx, ds_cd):
                 ds = fn(ctx, cd) if len(inspect.signature(fn).parameters) > 1 else fn(ctx)
             else:
                 ds = kieuluat.KIEU[cd["KIEU"]](ctx, cd)
-            kq[cd["MA_CD"]] = (meta, ds, None)
+            _gop(kq, cd["MA_CD"], meta, ds, None)
         except Exception as e:
-            kq[cd["MA_CD"]] = (meta, [], repr(e))
+            _gop(kq, cd["MA_CD"], meta, [], f"dòng {cd['_DONG']}: {e!r}")
     return kq
+
+
+def _gop(kq, ma_cd, meta, ds, loi):
+    """Nhiều dòng cùng MA_CD -> gộp kết quả vào 1 chuyên đề (giữ tên của dòng đầu)."""
+    if ma_cd in kq:
+        m0, ds0, l0 = kq[ma_cd]
+        m0 = dict(m0, ten=m0["ten"].split(" – ")[0])
+        if m0["nhom"] != meta["nhom"]:  # các dòng khác nhóm -> xếp "Cần xem" cho an toàn
+            m0["nhom"] = "Cần xem"  # "Marker ung thư sai chỉ định – CEA" -> tên chung
+        kq[ma_cd] = (m0, ds0 + ds, "; ".join(x for x in (l0, loi) if x) or None)
+    else:
+        kq[ma_cd] = (meta, list(ds), loi)

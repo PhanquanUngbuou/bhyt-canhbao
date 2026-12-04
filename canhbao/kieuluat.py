@@ -119,6 +119,9 @@ def _tru(cd, r, mac_dinh):
         return 0.0
     if "cố định" in c or "co dinh" in c:
         return so(cd.get("GIA_THAY_THE")) * so(r.get("SO_LUONG")) * so(r.get("TYLE_TT_DV") or 100) / 100
+    if "chênh" in c or "chenh" in c:  # chỉ được thanh toán bằng giá GIA_THAY_THE -> trừ phần chênh
+        gia = so(r.get("DON_GIA_BV") or r.get("DON_GIA"))
+        return max(0.0, gia - so(cd.get("GIA_THAY_THE"))) * so(r.get("SO_LUONG")) * so(r.get("TYLE_TT_DV") or 100) / 100
     return mac_dinh
 
 
@@ -243,9 +246,23 @@ def kieu_theo_benh(ctx, cd):
             continue
         for r in _hang(ctx, lk):
             if A(r):
-                out.append(cb(h, r, _tru(cd, r, tien(r)),
-                              f"{cd.get('LY_DO') or 'Mã bệnh không thuộc điều kiện thanh toán'} (mã bệnh: {';'.join(benh)})"))
+                gt = _tru(cd, r, tien(r))
+                if not gt and "chênh" in (cd.get("CACH_TRU") or "").lower():
+                    continue  # đã thanh toán đúng giá thay thế
+                out.append(cb(h, r, gt,
+                              f"{cd.get('LY_DO') or 'Mã bệnh không thuộc điều kiện thanh toán'} (mã bệnh: {';'.join(benh)})",
+                              them=_them_benh(cd)))
     return out
+
+
+def _them_benh(cd):
+    t = {}
+    if cd.get("DANH_DAU"):
+        t["Danh_dau"] = cd["DANH_DAU"]
+    if "chênh" in (cd.get("CACH_TRU") or "").lower():
+        t["CP_TD"] = cd.get("DANH_DAU") or "Giá thay thế"
+        t["Don_gia_TD"] = so(cd.get("GIA_THAY_THE"))
+    return t or None
 
 
 def kieu_tru_co_dinh(ctx, cd):

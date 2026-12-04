@@ -91,7 +91,7 @@ def _bang_ham(khoa, dv=None):
         "tbncct": num(gh("T_BNCCT")), "tthuoc": num(gh("T_THUOC")), "tvtyt": num(gh("T_VTYT")),
         "tnguonkhac": num(gh("T_NGUONKHAC")), "maloaikcb": gh("MA_LOAI_KCB"),
         "loaicp": lambda h, r, c: r.get("_BANG"),
-        "macp": lambda h, r, c: ma(r) or None, "tencp": lambda h, r, c: ten(r) or None,
+        "macp": lambda h, r, c: ma(r) or None, "macp1": lambda h, r, c: ma(r) or None, "tencp": lambda h, r, c: ten(r) or None,
         "mavattu": gr("MA_VAT_TU"), "tenvattu": gr("TEN_VAT_TU"), "manhom": gr("MA_NHOM"), "dvt": gr("DON_VI_TINH"),
         "soluong": num(gr("SO_LUONG")), "soluongbv": num(gr("SO_LUONG")),
         "dongia": num(gr("DON_GIA_BH", "DON_GIA")), "dongiabv": num(gr("DON_GIA_BV", "DON_GIA")),

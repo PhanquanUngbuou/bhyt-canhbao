@@ -317,15 +317,21 @@ def pttt_thu_hai(ctx):
     return out
 
 
-@luat("PT.TK.0002", "Phẫu thuật khai PP_VO_CAM khác 'gây mê' – BHXH áp giá gây tê", "Tự động",
+@luat("PT.TK.0002", "Phẫu thuật khai PP_VO_CAM khác 'gây mê' (1) – BHXH sàng lọc áp giá gây tê", "Cần xem",
       "Phụ lục VI TT 21/2024/TT-BYT; QĐ 130/3176 (trường PP_VO_CAM); CV 1731/BHXH-GĐĐT")
 def vo_cam(ctx):
-    """Cách BHXH quý III/2026 (file PT gây tê): mọi PT có PP_VO_CAM khác 1 (gây mê) đều bị soát.
-    - Có giá gây tê được phê duyệt: trừ (đơn giá BV − giá gây tê) × SL × tỷ lệ, cộng lại thuốc/oxy nếu có theo ghi chú QĐ.
-    - Không có giá gây tê phê duyệt (BHXH ghi 0): trừ toàn bộ – "Ko thanh toán PT gây tê do ko có giá phê duyệt".
-    Giá lấy từ danhmuc/gia_gay_te.xlsx (ưu tiên) rồi tới giá học từ file BHXH (danhmuc/hoc_tu_bhxh.json)."""
+    """PT có PP_VO_CAM khác 1 (gây mê). Theo QĐ 130/3556: 1 gây mê, 2 gây tê, 3 châm tê, 4 vô cảm khác.
+    Thực tế BV: HIS ghi PP_VO_CAM = 4 cho mọi PTTT (kể cả cắt gan, cắt tuỵ, mổ nội soi phổi) -> lỗi ánh xạ dữ liệu.
+    BHXH sàng lọc máy theo trường này (Q3/2026 đưa ~6 tỷ vào danh sách), sau giải trình bằng phiếu gây mê chỉ còn ~287 triệu.
+    - Dịch vụ KHÔNG có giá gây tê phê duyệt (BHXH ghi 0) = chỉ thực hiện được khi gây mê -> lỗi khai báo, sửa PP_VO_CAM = 1.
+      Ước trừ 0 đ, cột Tien_rui_ro_neu_khong_sua = toàn bộ dòng (mức BHXH sàng lọc nếu gửi nguyên).
+    - Dịch vụ CÓ giá gây tê: có thể mổ gây tê thật -> ước trừ phần chênh (giá BV − giá gây tê), cần đối chiếu phiếu vô cảm."""
     gia_te = ctx.dm.get("gia_gay_te", {})
     gia_bhxh = ctx.dm.get("gia_gay_te_bhxh", {})
+    tat_ca = [r for lk in ctx.hs for r in ctx.dv[lk] if r.get("MA_NHOM") in ("8", "18")]
+    loi_hang_loat = len(tat_ca) >= 20 and sum((r.get("PP_VO_CAM") or "") == "4" for r in tat_ca) >= 0.9 * len(tat_ca)
+    ghi_he_thong = (" HIS đang ghi PP_VO_CAM = 4 cho hầu hết PTTT trong lô → lỗi ánh xạ dữ liệu, báo CNTT sửa nguồn."
+                    if loi_hang_loat else "")
     out = []
     for lk, h in ctx.hs.items():
         for r in ctx.dv[lk]:
@@ -335,28 +341,28 @@ def vo_cam(ctx):
             sl_tl = so(r.get("SO_LUONG")) * so(r.get("TYLE_TT_DV") or 100) / 100
             ghi = ""
             if ma in gia_te:
-                dg_te, nguon = gia_te[ma], "gia_gay_te.xlsx"
+                dg_te = gia_te[ma]
             elif ma in gia_bhxh:
-                (dg_te, ghi), nguon = gia_bhxh[ma], "giá BHXH đã áp"
+                dg_te, ghi = gia_bhxh[ma]
             else:
-                dg_te, nguon = None, ""
-            pp = f"PP_VO_CAM='{r.get('PP_VO_CAM')}' (không phải gây mê). "
+                dg_te = None
+            pp = f"PP_VO_CAM = '{r.get('PP_VO_CAM')}' (mã 1 mới là gây mê)."
+            toan_bo = so(r.get("THANH_TIEN_BH"))
             if dg_te:
                 gt = max((so(r.get("DON_GIA_BV") or r.get("DON_GIA_BH")) - dg_te) * sl_tl, 0)
-                ly = pp + f"Áp giá gây tê {dg_te:,.0f} đ ({nguon}); cộng lại tiền thuốc, oxy nếu có theo ghi chú QĐ phê duyệt" \
-                    + (f": {ghi}" if ghi else "") + ". Nếu thực tế mổ gây mê: sửa PP_VO_CAM = 1 và có phiếu gây mê."
-                dd = "Cộng lại tiền thuốc, oxy nếu có theo ghi chú QD phê duyệt"
-            elif dg_te == 0:
-                gt = so(r.get("THANH_TIEN_BH"))
-                ly = pp + "Dịch vụ không có giá gây tê được phê duyệt → BHXH không thanh toán PT gây tê (trừ toàn bộ). " \
-                          "Nếu thực tế mổ gây mê: sửa PP_VO_CAM = 1 và có phiếu gây mê."
-                dd = "Ko thanh toán PT gây tê do ko có giá phê duyệt"
+                ly = (pp + f" Dịch vụ có giá gây tê {dg_te:,.0f} đ: nếu thực tế gây tê thì BHXH chỉ trả giá gây tê "
+                      "(cộng lại thuốc, oxy nếu có theo ghi chú QĐ" + (f": {ghi}" if ghi else "") + "). "
+                      "Nếu thực tế gây mê: sửa PP_VO_CAM = 1, có phiếu gây mê.")
+                loai = "Có giá gây tê – đối chiếu phiếu vô cảm"
             else:
-                gt = so(r.get("THANH_TIEN_BH"))
-                ly = pp + "Chưa thấy giá gây tê phê duyệt cho mã này (không có trong file BHXH đã học, không có trong " \
-                          "gia_gay_te.xlsx) → BHXH sẽ trừ toàn bộ như dịch vụ không có giá gây tê. Kiểm tra QĐ phê duyệt giá."
-                dd = "Ko thanh toán PT gây tê do ko có giá phê duyệt"
-            out.append(cb(h, r, gt, ly, them={"Don_gia_gay_te": dg_te or 0, "Ghi_chu_gay_te": ghi, "Danh_dau": dd}))
+                gt = 0.0
+                ly = (pp + " Dịch vụ không có giá gây tê phê duyệt (chỉ thực hiện khi gây mê) → nhiều khả năng khai sai, "
+                      "sửa PP_VO_CAM = 1. Nếu gửi nguyên, BHXH sàng lọc sẽ đưa vào danh sách trừ toàn bộ; "
+                      "giải trình bằng phiếu gây mê hồi sức.")
+                loai = "Chỉ mổ được khi gây mê – lỗi khai báo"
+            out.append(cb(h, r, gt, ly + ghi_he_thong,
+                          them={"Loai": loai, "Don_gia_gay_te": dg_te or 0, "Ghi_chu_gay_te": ghi,
+                                "Tien_rui_ro_neu_khong_sua": toan_bo}))
     return out
 
 

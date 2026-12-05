@@ -109,6 +109,9 @@ def _trong_pham_vi(a, b, pham_vi):
         return a.get("NGAY_YL") == b.get("NGAY_YL")
     if "đợt" in p or "dot" in p:
         return True
+    if "thực hiện" in p or "thuc hien" in p:  # cùng ngày thực hiện y lệnh (NGAY_TH_YL, thiếu thì lấy NGAY_YL)
+        th = lambda r: (r.get("NGAY_TH_YL") or r.get("NGAY_YL") or "")[:8]
+        return th(a) == th(b)
     m_ = re.search(r"(\d+)\s*phút", p)
     if m_:  # ±N phút giữa 2 thời điểm y lệnh
         ta, tb = tg(a.get("NGAY_YL")), tg(b.get("NGAY_YL"))
@@ -139,7 +142,11 @@ def _tru(cd, r, mac_dinh):
 # ------------------------------------------------------------------ các kiểu luật
 def kieu_cung_ngay(ctx, cd):
     """Dòng A bị trừ khi trong phạm vi có dòng B (DVKT nằm trong quy trình DVKT khác, tách mã...)."""
-    A, B = bien_dich(cd["MA_A"]), bien_dich(cd["MA_B"])
+    # MA_B có thể kèm "@khong_kem: <điều kiện C>": trong phạm vi mà có dòng C thì KHÔNG cảnh báo
+    # (vd NS đại trực tràng + gây mê khác là đúng khi cùng ngày có soi thực quản – dạ dày)
+    phan = re.split(r"@kh[oô]ng_k[eè]m:", str(cd["MA_B"]), maxsplit=1, flags=re.I)
+    b_, c_ = phan[0], (phan[1] if len(phan) > 1 else "")
+    A, B, C = bien_dich(cd["MA_A"]), bien_dich(b_), bien_dich(c_)
     chenh = "chênh" in (cd.get("CACH_TRU") or "").lower()
     out = []
     for lk, h in ctx.hs.items():
@@ -149,11 +156,14 @@ def kieu_cung_ngay(ctx, cd):
         bs = [r for r in rs if B(r)]
         if not bs:
             continue
+        cs = [r for r in rs if C(r)] if C else []
         for a in rs:
             if not A(a):
                 continue
             kem = [b for b in bs if b is not a and _trong_pham_vi(a, b, cd.get("PHAM_VI"))]
             if not kem:
+                continue
+            if any(c is not a and _trong_pham_vi(a, c, cd.get("PHAM_VI")) for c in cs):
                 continue
             if chenh:
                 gia = so(cd.get("GIA_THAY_THE"))

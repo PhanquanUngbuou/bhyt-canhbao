@@ -1,5 +1,18 @@
 # Lịch sử phiên bản
 
+## 3.2 – 06/12/2026
+
+- **PT.TK.0002 vô cảm**: HIS đang ghi PP_VO_CAM = 4 ("vô cảm khác") cho mọi PTTT, kể cả cắt gan, cắt tuỵ, mổ nội soi phổi. Đây là lỗi ánh xạ dữ liệu, không phải gây tê thật. Biên bản Q3 chốt 287 triệu trên ~6 tỷ BHXH sàng lọc.
+  - Dịch vụ không có giá gây tê phê duyệt (chỉ mổ được khi gây mê): ước trừ 0 đ, ghi "lỗi khai báo – sửa PP_VO_CAM = 1". Cột Tien_rui_ro_neu_khong_sua là mức BHXH sẽ đưa vào danh sách nếu gửi nguyên.
+  - Dịch vụ có giá gây tê: ước trừ phần chênh nếu thực tế gây tê.
+  - Báo cáo nhắc lỗi hàng loạt khi ≥ 90% PTTT trong lô cùng ghi 4. Chuyển nhóm "Cần xem". Bản 3.1 tính trừ toàn bộ là sai (~828 triệu/tuần).
+- **KT01_19 nội soi**:
+  - Chỉ soi đại trực tràng mà tính Gây mê khác: vẫn cảnh báo. Cùng ngày có soi thực quản – dạ dày thì dùng Gây mê khác là đúng, không cảnh báo.
+  - Thêm nhánh như BHXH Q3: Nội soi đại trực tràng cùng ngày thực hiện với Nội soi can thiệp cắt polyp → trừ toàn bộ dòng nội soi đại trực tràng.
+- Kiểu CUNG_NGAY: cú pháp `@khong_kem:` trong MA_B; PHAM_VI "Cùng ngày thực hiện" (theo NGAY_TH_YL).
+- Một dòng chi phí bị 2 luật cùng chuyên đề bắt chỉ tính 1 lần (lấy mức trừ cao hơn).
+- Sheet ChuaChay: CD.MAY, PT.TK.0002 tự ẩn khi đã học từ file BHXH; bỏ KT08 (đã đối chiếu).
+
 ## 3.1 – 06/12/2026
 
 Đối chiếu từng chuyên đề với file raw BHXH quý III/2026 (thư mục `App BHYT/quý III`) và sửa theo đúng cách BHXH tính:

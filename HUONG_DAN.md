@@ -1,4 +1,4 @@
-# Phần mềm cảnh báo nguy cơ xuất toán BHYT – phiên bản 3.1
+# Phần mềm cảnh báo nguy cơ xuất toán BHYT – phiên bản 3.2
 
 Số phiên bản nằm trong file `VERSION`, hiện trên trang phần mềm và trong file tổng hợp. Mỗi lần cập nhật lên GitHub tăng phiên bản (3.0, 3.1, 3.2…) và ghi thay đổi vào `LICH_SU_PHIEN_BAN.md`.
 

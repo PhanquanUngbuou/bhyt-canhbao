@@ -20,7 +20,7 @@ GIAI_THICH = {
     "KIEU": "Kiểu luật – xem sheet HuongDan",
     "DOI_TUONG": "Tất cả / Nội trú / Ngoại trú",
     "MA_A": "Chi phí bị kiểm tra (bị trừ) – cú pháp ở sheet HuongDan",
-    "MA_B": "Chi phí liên quan (điều kiện)",
+    "MA_B": "Chi phí liên quan (điều kiện). Kiểu CUNG_NGAY: thêm @khong_kem: <điều kiện> = có dòng này trong phạm vi thì không cảnh báo",
     "PHAM_VI": "Cùng y lệnh / Cùng ngày / ±1 ngày / Trong đợt; thêm chữ 'gộp mã' để cộng chung các mã",
     "NGUONG": "Số: SL tối đa, hoặc khoảng cách tối thiểu",
     "DON_VI_NGUONG": "ngày / giờ (cho KHOANG_CACH)",
@@ -303,7 +303,13 @@ def _gop(kq, ma_cd, meta, ds, loi):
         m0 = dict(m0, ten=m0["ten"].split(" – ")[0])
         if m0["nhom"] != meta["nhom"]:  # các dòng khác nhóm -> xếp "Cần xem" cho an toàn
             m0["nhom"] = "Cần xem"  # "Marker ung thư sai chỉ định – CEA" -> tên chung
-        kq[ma_cd] = (m0, ds0 + ds, "; ".join(x for x in (l0, loi) if x) or None)
+        # 1 dòng chi phí bị 2 luật cùng chuyên đề bắt -> giữ 1 lần, lấy mức trừ cao hơn (tránh cộng trùng tiền)
+        gop = {}
+        for x in ds0 + ds:
+            k = id(x.get("dong")) if isinstance(x, dict) and x.get("dong") is not None else id(x)
+            if k not in gop or (x.get("giam_tru") or 0) > (gop[k].get("giam_tru") or 0):
+                gop[k] = x
+        kq[ma_cd] = (m0, list(gop.values()), "; ".join(x for x in (l0, loi) if x) or None)
     else:
         kq[ma_cd] = (meta, list(ds), loi)
 
@@ -320,10 +326,10 @@ CHUA_CHAY_MAC_DINH = [
      "Phòng Tổ chức cán bộ", "nghi_phep.xlsx", "Luật đã lập trình sẵn, chỉ chờ file"),
     ("CD.MAY", "DVKT thực hiện trên máy không có trong phụ lục hợp đồng", "Chưa chạy",
      "Phụ lục hợp đồng KCB BHYT 2026 – danh sách máy (file danhmuc/may_hop_dong.xlsx: MA_MAY, TEN_MAY)",
-     "Phòng Vật tư – TBYT", "may_hop_dong.xlsx", "Luật đã lập trình sẵn, chỉ chờ file"),
+     "Phòng Vật tư – TBYT", "may_hop_dong.xlsx|hoc_tu_bhxh.json", "Đã chạy theo danh sách máy BHXH liệt kê khi có hoc_tu_bhxh.json"),
     ("PT.TK.0002", "Phẫu thuật gây tê thanh toán giá gây mê", "Chạy một phần",
      "Bảng giá gây tê của từng phẫu thuật (file danhmuc/gia_gay_te.xlsx: MA_DICH_VU, TEN_DICH_VU, DON_GIA_GAY_TE). "
-     "Hiện đã liệt kê đủ ca nhưng chưa tính được tiền chênh lệch", "Phòng Tài chính kế toán", "gia_gay_te.xlsx", ""),
+     "Hiện đã liệt kê đủ ca nhưng chưa tính được tiền chênh lệch", "Phòng Tài chính kế toán", "gia_gay_te.xlsx|hoc_tu_bhxh.json", ""),
     ("XN.SC.0026", "Đường máu mao mạch", "Chưa chạy",
      "Hồ sơ máy đo đường huyết mao mạch đã đăng ký với BHXH: tên máy, số máy, khoa sử dụng. "
      "BHXH trừ vì 'BV thực hiện trên máy không cung cấp đủ hồ sơ'", "Phòng Vật tư – TBYT", "", ""),
@@ -348,9 +354,6 @@ CHUA_CHAY_MAC_DINH = [
      "Vẫn chạy, kết quả dùng tham khảo"),
     ("DV.AG.0005_5", "Hoá trị liên tục tính 2 ngày liền nhau", "Cần xác nhận",
      "Cách BHXH tính hoá trị liên tục (đang mô phỏng theo file raw Q3/2026)", "Phòng KHTH", "",
-     "Vẫn chạy, kết quả dùng tham khảo"),
-    ("KT08", "PTTT lần 2 trở đi trong cùng ngày", "Cần xác nhận",
-     "Tỷ lệ thanh toán PTTT thứ 2 trở đi (khoản 2 Điều 4d TT 35/2016 sửa đổi) – đang dùng mức BHXH đã trừ", "Phòng KHTH", "",
      "Vẫn chạy, kết quả dùng tham khảo"),
 ]
 
@@ -401,7 +404,7 @@ def doc_chua_chay(duong_dan, thu_muc_dm):
         if not d["MA_CD"]:
             continue
         f = d["AN_KHI_CO_FILE"]
-        if f and os.path.exists(os.path.join(thu_muc_dm, f)):
+        if f and any(os.path.exists(os.path.join(thu_muc_dm, x.strip())) for x in str(f).split("|") if x.strip()):
             continue
         ra.append(d)
     return ra

@@ -44,12 +44,9 @@ CD = {
     "XN.TK.0002": ("BN nội trú, xét nghiệm giải phẫu bệnh / tế bào học (trừ hoá mô miễn dịch, kể cả sinh thiết tức thì) tính từ 2 lần trở lên trong cùng một ngày.",
                    "Phần số lượng vượt quá 1 lần/ngày.",
                    "Nếu thực sự có nhiều bệnh phẩm, nhiều vị trí khác nhau: ghi rõ số mẫu, vị trí trên phiếu GPB để giải trình. Nhập trùng thì sửa số lượng."),
-    "KT01_19": ("Nội soi đại trực tràng tính 2 dòng: dòng nội soi (352.100 đ) + dòng 'Gây mê khác' (868.900 đ). Theo quy trình nội soi "
-                "(QĐ 3805/QĐ-BYT) gây mê nằm trong quy trình, BHXH chỉ trả bằng giá 'nội soi đại trực tràng có gây mê' 677.500 đ. "
-                "Đây là lỗi CÁCH TÍNH TIỀN, KHÔNG xét chẩn đoán: BN ung thư đại trực tràng vẫn bị trừ.",
-                "Phần chênh lệch của cả cặp: (nội soi + gây mê khác) − 677.500 đ, thường là 543.500 đ mỗi lần nội soi.",
-                "Không cần đối chiếu chẩn đoán. Khoa nội soi và phòng KHTH thống nhất cách tính tiền: dùng mã nội soi có gây mê thay "
-                "cho 2 mã riêng. Muốn giữ cách tính hiện tại thì phải có căn cứ giá được duyệt để giải trình với BHXH."),
+    "KT01_19": ("(1) Ngày chỉ soi đại trực tràng mà tính 2 dòng: nội soi (352.100 đ) + 'Gây mê khác' (868.900 đ). BHXH chỉ trả bằng giá 'nội soi đại trực tràng có gây mê' 677.500 đ. Cùng ngày có soi thực quản – dạ dày thì dùng Gây mê khác là đúng, không cảnh báo. (2) Nội soi đại trực tràng cùng ngày thực hiện với Nội soi can thiệp cắt polyp: soi chẩn đoán nằm trong quy trình can thiệp. Lỗi cách tính tiền, không xét chẩn đoán.",
+                '(1) Phần chênh của cả cặp: (nội soi + gây mê khác) − 677.500 đ, thường 543.500 đ. (2) Toàn bộ dòng nội soi đại trực tràng; dòng can thiệp giữ nguyên.',
+                "(1) Chỉ soi đại trực tràng có gây mê: dùng mã 'Nội soi đại trực tràng có dùng thuốc gây mê'. (2) Đã làm nội soi can thiệp thì không tính thêm dòng nội soi đại trực tràng; polyp ở dạ dày thì giải trình bằng phiếu nội soi."),
     "DV.AG.0005_5": ("Truyền hoá chất liên tục (một lần truyền kéo dài qua đêm) nhưng tính thành 2 lần ở 2 ngày liền nhau.",
                      "Lần tính thứ 2.",
                      "Xem phiếu theo dõi truyền: giờ bắt đầu, giờ kết thúc. Là 2 lần truyền riêng biệt thì giải trình kèm phiếu; là 1 lần kéo dài thì sửa còn 1."),
@@ -72,9 +69,9 @@ CD = {
                    "Xem cột 'Hướng giải trình'. 'Truyền máu ngày sau': giải trình là chỉ định trước ngày truyền, kèm phiếu dự trù/lĩnh "
                    "máu và phiếu truyền máu. 'Đủ túi trong đợt': kiểm tra ngày y lệnh của túi máu có nhập đúng không. 'Khó giải "
                    "trình': XN nhiều hơn số túi cả đợt, đối chiếu số túi thực truyền."),
-    "PT.TK.0002": ('Phẫu thuật khai phương pháp vô cảm (PP_VO_CAM) không phải gây mê. BHXH quý III/2026 áp giá gây tê: dịch vụ có giá gây tê được phê duyệt thì chỉ trả giá gây tê; dịch vụ không có giá gây tê phê duyệt thì không thanh toán.',
-                   'Có giá gây tê: phần chênh (giá BV − giá gây tê), cộng lại thuốc, oxy nếu ghi chú QĐ cho phép. Không có giá gây tê: toàn bộ dòng phẫu thuật.',
-                   'Mổ gây mê thật: sửa PP_VO_CAM = 1 trên HIS và có phiếu gây mê. Mổ gây tê thật: kiểm tra QĐ phê duyệt giá gây tê của dịch vụ.'),
+    "PT.TK.0002": ('Phẫu thuật có PP_VO_CAM khác 1 (QĐ 130: 1 gây mê, 2 gây tê, 3 châm tê, 4 vô cảm khác). HIS của BV đang ghi 4 cho gần như mọi PTTT, kể cả cắt gan, cắt tuỵ, mổ nội soi phổi. BHXH sàng lọc máy theo trường này: quý III đưa ~6 tỷ vào danh sách, sau giải trình bằng phiếu gây mê chốt trừ ~287 triệu.',
+                   'Dịch vụ không có giá gây tê (chỉ mổ được khi gây mê): ước trừ 0 đ nếu có phiếu gây mê; cột Tien_rui_ro_neu_khong_sua là mức bị đưa vào danh sách nếu gửi nguyên. Dịch vụ có giá gây tê: phần chênh giá BV − giá gây tê nếu thực tế gây tê.',
+                   'Báo CNTT sửa ánh xạ PP_VO_CAM lấy từ phiếu PT/phiếu gây mê hồi sức (gây mê = 1). Hồ sơ đã gửi: chuẩn bị phiếu gây mê để giải trình. Ca gây tê thật: kiểm tra QĐ giá gây tê.'),
     "VT.SQ.0006_4": ("Bơm tiêm, kim tiêm, dây truyền, kim luồn được kê riêng trong ngày có dịch vụ 'Truyền hoá chất tĩnh mạch'. "
                      "Giá dịch vụ truyền hoá chất đã gồm các vật tư này.",
                      "Toàn bộ các dòng vật tư đó.", "Không kê riêng các vật tư này trong ngày đã tính dịch vụ truyền hoá chất."),

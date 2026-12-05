@@ -3,7 +3,7 @@ import os
 import time
 from datetime import datetime
 
-from . import baocao, cauhinh, chuyende, docxml, luat, maubhxh, xuatbhxh
+from . import baocao, cauhinh, chuyende, docxml, luat, maubhxh, sotonghop, xuatbhxh
 
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 THU_MUC_DM = os.path.join(GOC, "danhmuc")
@@ -31,6 +31,10 @@ def soat(nguon, bao=print):
         raise FileNotFoundError(f"Không thấy thư mục/file: {nguon}")
     os.makedirs(THU_MUC_KQ, exist_ok=True)
     cauhinh.tao_file_mau(THU_MUC_DM)
+    try:
+        chuyende.tao_sheet_chua_chay(FILE_CD)
+    except Exception:  # file đang mở trong Excel -> dùng danh sách mặc định
+        pass
     ds_cd, loi_cd = chuyende.doc(FILE_CD)
     for l in loi_cd:
         bao("  ! " + l)
@@ -52,7 +56,7 @@ def soat(nguon, bao=print):
     thong_tin = {
         "Nguồn dữ liệu": nguon,
         "Số hồ sơ soát": f"{so_hs:,}",
-        "Ngày ra viện": f"{min(ra)} – {max(ra)}" if ra else "",
+        "Ngày ra viện": f"{min(ra)[6:8]}/{min(ra)[4:6]}/{min(ra)[:4]} – {max(ra)[6:8]}/{max(ra)[4:6]}/{max(ra)[:4]}" if ra else "",
         "Thời điểm chạy": datetime.now().strftime("%d/%m/%Y %H:%M"),
         "File XML lỗi": len(loi),
         "Chuyên đề đang bật / tổng": f"{len(bat)} / {len(ds_cd)}",
@@ -65,10 +69,16 @@ def soat(nguon, bao=print):
     thu_muc_lan = os.path.join(THU_MUC_KQ, ten)
     os.makedirs(thu_muc_lan)
     files = xuatbhxh.xuat_tat_ca(kq, mau, thu_muc_lan, dv=ctx.dv)
-    p_xlsx = os.path.join(thu_muc_lan, "00_TONG_HOP.xlsx")
-    baocao.xuat_excel(kq, p_xlsx, thong_tin, chi_tiet=False, ten_khoa=mau.get("khoa"))
+    ten_so = "00_TONG_HOP_CHUYEN_DE" + (f"_{min(ra)[6:8]}{min(ra)[4:6]}-{max(ra)[6:8]}{max(ra)[4:6]}{max(ra)[:4]}" if ra else "")
+    p_xlsx = os.path.join(thu_muc_lan, ten_so + ".xlsx")
+    bao("Đang ghi file tổng hợp các chuyên đề ...")
+    ten_khoa = {k: v for k, v in ctx.cau_hinh.get("ten_khoa_bo_sung", {}).items() if not k.startswith("_")}
+    ten_khoa.update(mau.get("khoa") or {})
+    sotonghop.xuat(kq, thong_tin, p_xlsx, ten_khoa=ten_khoa, dv=ctx.dv,
+                   chua_chay=chuyende.doc_chua_chay(FILE_CD, THU_MUC_DM), ky_truoc=cauhinh.doc_ky_truoc(THU_MUC_DM),
+                   ds_cd=ds_cd)
     def than_html(tien_to):
-        return baocao.html_tong_hop(kq, thong_tin, link_excel=tien_to + "00_TONG_HOP.xlsx",
+        return baocao.html_tong_hop(kq, thong_tin, link_excel=tien_to + os.path.basename(p_xlsx),
                                     lien_ket={m: tien_to + os.path.basename(p) for m, p in files.items()},
                                     ten_khoa=mau.get("khoa"))
     than = than_html("")

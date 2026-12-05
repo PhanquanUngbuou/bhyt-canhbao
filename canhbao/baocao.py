@@ -166,7 +166,7 @@ def html_tong_hop(ket_qua, thong_tin, link_excel=None, lien_ket=None, ten_khoa=N
                         f"<table><tr><th>Người bệnh</th><th>Mã LK</th><th>Ngày YL</th><th>Chi phí</th><th>BHTT ước trừ</th><th>Ghi chú</th></tr>{dong}</table>")
     khoa = "".join(f"<tr><td>{e(k)} {e((ten_khoa or {}).get(k, ''))}</td><td class=s>{n}</td><td class=s>{_tien(m)}</td></tr>" for k, (n, m) in theo_khoa(ket_qua)[:20])
     tt = "".join(f"<div><b>{e(k)}:</b> {e(str(v))}</div>" for k, v in thong_tin.items())
-    nut = f"<a class=nut href='{e(link_excel)}'>Tải file Excel tổng hợp</a>" if link_excel else ""
+    nut = f"<a class=nut href='{e(link_excel)}'>Tải file Excel tổng hợp tất cả chuyên đề (mỗi chuyên đề 1 sheet)</a>" if link_excel else ""
     return f"""
 <section class=tom>
   <div class=the><div class=so>{_tien(tong_bh)} đ</div><div>BHTT có nguy cơ bị từ chối (ước tính)</div></div>

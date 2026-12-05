@@ -17,3 +17,6 @@ __pycache__/
 *.pyc
 ~$*
 .DS_Store
+
+# Số liệu biên bản giám định BHXH (nội bộ)
+danhmuc/bhxh_ky_truoc.json

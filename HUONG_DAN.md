@@ -30,8 +30,36 @@ Có thể chạy không qua giao diện:
 
 Mỗi lần soát tạo một thư mục `ketqua/CanhBao_<ngày giờ>/`, gồm:
 
-- **00_TONG_HOP.xlsx / .html:** mỗi chuyên đề một dòng: số hồ sơ, số dòng chi phí, **tiền BHTT ước tính có nguy cơ bị trừ**, căn cứ. Thêm sheet Theo_khoa.
-- **Mỗi chuyên đề một file**, đặt tên và xếp cột **giống file raw BHXH gửi** (VD `01916_Q3.26 ko in phim.xlsx`, `01916_CD_PT_GAYTE_NGOC.xlsx`). Có cột Giam_tru, Giam_tru_BHTT, Ghi chú như BHXH. Hai cột cuối màu cam **Khoa_xac_nhan** và **Xu_ly** để giao khoa điền.
+- **`00_TONG_HOP_CHUYEN_DE_<từ ngày>-<đến ngày>.xlsx`**: file chính để gửi lãnh đạo và các khoa.
+  - **Sheet Tổng hợp:**
+    - Phần A là các chuyên đề đã chạy: số hồ sơ, số dòng, tiền ước trừ, khoa nhiều cảnh báo nhất, số tiền BHXH đã từ chối các quý trước. **Bấm vào mã chuyên đề để nhảy sang sheet chi tiết.**
+    - Phần B là các chuyên đề chưa chạy được, chạy một phần hoặc cần xác nhận quy tắc, kèm thông tin còn thiếu và đơn vị có thể cung cấp.
+    - Phần C là thông tin lần soát.
+  - **Sheet Theo khoa:** số cảnh báo và tiền của từng khoa.
+  - **Mỗi chuyên đề có phát hiện một sheet**, viết cho bác sĩ, điều dưỡng, KTV đọc:
+    - Đầu sheet ghi vì sao BHXH trừ, căn cứ, việc cần làm.
+    - Bảng chia 4 nhóm cột:
+      - Người bệnh và đợt điều trị: khoa, họ tên, năm sinh, thẻ, ngày vào/ra, chẩn đoán, mã LK.
+      - Chi phí bị cảnh báo: ngày y lệnh, ngày thực hiện, tên dịch vụ, số lượng, đơn giá, tiền, BS chỉ định, người thực hiện, mã máy.
+      - Cảnh báo: vì sao, hướng giải trình, tiền ước trừ, các PTTT trong đợt.
+      - **4 cột vàng để khoa điền:** xác nhận, cách xử lý (chọn từ danh sách), nội dung giải trình, người giải trình.
+    - Mỗi đợt điều trị một màu nền xen kẽ. Dòng cuối tự cộng theo bộ lọc.
+- **00_TONG_HOP.html:** xem nhanh trên trình duyệt.
+- **Mỗi chuyên đề một file** đặt tên và xếp cột **giống file raw BHXH gửi** (VD `01916_Q3.26 ko in phim.xlsx`), dùng khi cần đối chiếu đúng mẫu BHXH.
+
+### Danh sách chuyên đề chưa chạy được
+
+Nằm ở sheet **ChuaChay** trong `danhmuc/chuyen_de.xlsx`. Phòng KHTH tự thêm, sửa, xoá dòng. Cột AN_KHI_CO_FILE: dòng tự ẩn khi file danh mục đó (VD `nghi_phep.xlsx`) đã có. Chuyên đề BHXH đã trừ các quý trước mà phần mềm chưa có luật sẽ tự hiện ở phần B.
+
+### Số tiền BHXH đã từ chối các quý trước
+
+Lấy từ biên bản giám định (file .docx). Mỗi quý nạp một lần:
+
+```bash
+.venv/bin/python chay.py --nap-bien-ban "/đường/dẫn/Biên bản giám định Q4.docx" Q4/2026
+```
+
+Số liệu lưu ở `danhmuc/bhxh_ky_truoc.json`, **không đưa lên GitHub**. File tổng hợp hiện 2 quý gần nhất. Tên khoa chưa học được từ file BHXH thì thêm vào mục `ten_khoa_bo_sung` trong `danhmuc/cau_hinh.json`.
 
 Ba nhóm cảnh báo:
 

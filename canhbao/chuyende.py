@@ -300,3 +300,104 @@ def _gop(kq, ma_cd, meta, ds, loi):
         kq[ma_cd] = (m0, ds0 + ds, "; ".join(x for x in (l0, loi) if x) or None)
     else:
         kq[ma_cd] = (meta, list(ds), loi)
+
+
+# ================================================================ CHUYÊN ĐỀ CHƯA CHẠY ĐƯỢC
+# Sheet "ChuaChay" trong chuyen_de.xlsx: KHTH tự thêm/sửa/xoá. Cột AN_KHI_CO_FILE: dòng tự ẩn khi file danh mục đó đã có.
+COT_CHUA_CHAY = ["MA_CD", "TEN_CD", "TRANG_THAI", "THIEU_THONG_TIN", "DON_VI_CUNG_CAP", "AN_KHI_CO_FILE", "GHI_CHU"]
+CHUA_CHAY_MAC_DINH = [
+    ("DL.SQ.0008", "Nhân viên y tế thực hiện KCB sai phạm vi hành nghề", "Chưa chạy",
+     "Danh sách NVYT: mã/số CCHN, họ tên, phạm vi hành nghề, khoa làm việc (TT 32/2023/TT-BYT)", "Phòng Tổ chức cán bộ", "", ""),
+    ("DL.TK.0006", "NVYT khám chữa bệnh trong thời gian nghỉ ốm", "Chưa chạy",
+     "Danh sách NVYT nghỉ ốm: mã bác sĩ, từ ngày, đến ngày. Có thể ghi chung vào danhmuc/nghi_phep.xlsx với LY_DO = ốm",
+     "Phòng Tổ chức cán bộ", "nghi_phep.xlsx", ""),
+    ("DL.KH.0007", "NVYT khám chữa bệnh trong thời gian nghỉ bù, công tác, hội thảo", "Chưa chạy",
+     "Lịch nghỉ, chấm công NVYT (file danhmuc/nghi_phep.xlsx: MA_BAC_SI, HO_TEN, TU_NGAY, DEN_NGAY, LY_DO)",
+     "Phòng Tổ chức cán bộ", "nghi_phep.xlsx", "Luật đã lập trình sẵn, chỉ chờ file"),
+    ("CD.MAY", "DVKT thực hiện trên máy không có trong phụ lục hợp đồng", "Chưa chạy",
+     "Phụ lục hợp đồng KCB BHYT 2026 – danh sách máy (file danhmuc/may_hop_dong.xlsx: MA_MAY, TEN_MAY)",
+     "Phòng Vật tư – TBYT", "may_hop_dong.xlsx", "Luật đã lập trình sẵn, chỉ chờ file"),
+    ("PT.TK.0002", "Phẫu thuật gây tê thanh toán giá gây mê", "Chạy một phần",
+     "Bảng giá gây tê của từng phẫu thuật (file danhmuc/gia_gay_te.xlsx: MA_DICH_VU, TEN_DICH_VU, DON_GIA_GAY_TE). "
+     "Hiện đã liệt kê đủ ca nhưng chưa tính được tiền chênh lệch", "Phòng Tài chính kế toán", "gia_gay_te.xlsx", ""),
+    ("XN.SC.0026", "Đường máu mao mạch", "Chưa chạy",
+     "Hồ sơ máy đo đường huyết mao mạch đã đăng ký với BHXH: tên máy, số máy, khoa sử dụng. "
+     "BHXH trừ vì 'BV thực hiện trên máy không cung cấp đủ hồ sơ'", "Phòng Vật tư – TBYT", "", ""),
+    ("CD.SQ.0002", "Vượt công suất máy MRI, XQ, siêu âm", "Chưa chạy",
+     "Danh sách máy và nhân lực vận hành theo ca của MRI, XQ, siêu âm để tính công suất tối đa/ngày "
+     "(khoản 6 Điều 4b TT 39/2024/TT-BYT)", "Phòng Vật tư – TBYT, khoa CĐHA", "", ""),
+    ("PT.AG.0006", "DVKT không có giá (ung thư vú + tạo hình)", "Chưa chạy",
+     "Quyết định giá DVKT của BV; file raw BHXH Q3/2026 của chuyên đề này (PL53) để biết dịch vụ nào bị coi là không có giá",
+     "Phòng Tài chính kế toán, KHTH", "", ""),
+    ("TH.TK.0002", "Bệnh nhân không lĩnh thuốc theo đơn", "Chưa chạy",
+     "Danh sách bệnh nhân không lĩnh thuốc: mã BN/mã LK, ngày, thuốc", "Khoa Dược", "", ""),
+    ("TH.CC.0006_1", "Natri clorid 0,9% đã có trong cơ cấu giá DVKT", "Chưa chạy",
+     "File raw BHXH quý II/2026 của chuyên đề này (PL44) để biết NaCl đi kèm DVKT nào; quyết định giá DVKT",
+     "KHTH (file BHXH), Phòng Tài chính kế toán", "", ""),
+    ("TH.KC.0003", "Thuốc Zoledronic – tần suất sử dụng", "Cần xác nhận",
+     "Tờ hướng dẫn sử dụng Zoledronic acid đang dùng tại BV để chốt khoảng cách tối thiểu (đang tạm dùng 21 ngày)",
+     "Khoa Dược", "", "Vẫn chạy, kết quả dùng tham khảo"),
+    ("TH62", "Thuốc Aminoleban – chỉ định", "Cần xác nhận",
+     "Tờ hướng dẫn sử dụng Aminoleban để chốt mã bệnh được thanh toán", "Khoa Dược", "", "Vẫn chạy, kết quả dùng tham khảo"),
+    ("KT221", "Giường thống kê thừa", "Cần xác nhận",
+     "Xác nhận quy tắc cộng 1 ngày giường (điểm a, b khoản 1 Điều 4c TT 35/2016, sửa bởi TT 39/2024)", "Phòng KHTH", "",
+     "Vẫn chạy, kết quả dùng tham khảo"),
+    ("DV.AG.0005_5", "Hoá trị liên tục tính 2 ngày liền nhau", "Cần xác nhận",
+     "Cách BHXH tính hoá trị liên tục (đang mô phỏng theo file raw Q3/2026)", "Phòng KHTH", "",
+     "Vẫn chạy, kết quả dùng tham khảo"),
+    ("KT08", "PTTT lần 2 trở đi trong cùng ngày", "Cần xác nhận",
+     "Tỷ lệ thanh toán PTTT thứ 2 trở đi (khoản 2 Điều 4d TT 35/2016 sửa đổi) – đang dùng mức BHXH đã trừ", "Phòng KHTH", "",
+     "Vẫn chạy, kết quả dùng tham khảo"),
+]
+
+
+def tao_sheet_chua_chay(duong_dan):
+    """Thêm sheet ChuaChay vào chuyen_de.xlsx nếu chưa có. Trả về True nếu đã ghi."""
+    wb = openpyxl.load_workbook(duong_dan)
+    if "ChuaChay" in wb.sheetnames:
+        return False
+    ws = wb.create_sheet("ChuaChay", 1)
+    ws.append(COT_CHUA_CHAY)
+    ws.append(["Mã chuyên đề", "Tên", "Chưa chạy / Chạy một phần / Cần xác nhận", "Cần bổ sung thông tin gì",
+               "Đơn vị có thể cung cấp", "Tự ẩn dòng khi đã có file này trong danhmuc", "Ghi chú"])
+    for r in CHUA_CHAY_MAC_DINH:
+        ws.append(list(r))
+    for c in ws[1]:
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="1F4E78")
+    for c in ws[2]:
+        c.font = Font(italic=True, color="666666")
+    for col, w in zip("ABCDEFG", (14, 40, 16, 70, 26, 20, 30)):
+        ws.column_dimensions[col].width = w
+    for row in ws.iter_rows(min_row=3):
+        for c in row:
+            c.alignment = Alignment(wrap_text=True, vertical="top")
+    dv = DataValidation(type="list", formula1='"Chưa chạy,Chạy một phần,Cần xác nhận"', allow_blank=True)
+    ws.add_data_validation(dv)
+    dv.add("C3:C500")
+    ws.freeze_panes = "A3"
+    wb.save(duong_dan)
+    return True
+
+
+def doc_chua_chay(duong_dan, thu_muc_dm):
+    """Danh sách chuyên đề chưa chạy/chạy một phần/cần xác nhận; bỏ dòng có AN_KHI_CO_FILE đã tồn tại."""
+    rows = None
+    try:
+        wb = openpyxl.load_workbook(duong_dan, data_only=True, read_only=True)
+        if "ChuaChay" in wb.sheetnames:
+            rows = [r for r in wb["ChuaChay"].iter_rows(min_row=3, values_only=True)]
+    except Exception:
+        pass
+    if rows is None:
+        rows = CHUA_CHAY_MAC_DINH
+    ra = []
+    for r in rows:
+        d = {k: (str(v).strip() if v is not None else "") for k, v in zip(COT_CHUA_CHAY, r)}
+        if not d["MA_CD"]:
+            continue
+        f = d["AN_KHI_CO_FILE"]
+        if f and os.path.exists(os.path.join(thu_muc_dm, f)):
+            continue
+        ra.append(d)
+    return ra

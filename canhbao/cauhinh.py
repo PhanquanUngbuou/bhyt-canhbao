@@ -97,3 +97,30 @@ def nap_tt22(duong_dan_xlsx, thu_muc_dm):
     with open(os.path.join(thu_muc_dm, "gia_tt22.json"), "w", encoding="utf-8") as f:
         json.dump({"_nguon": "Phụ lục III Thông tư 22/2023/TT-BYT", "pl3": pl}, f, ensure_ascii=False, indent=0)
     return len(pl)
+
+
+def nap_bien_ban(duong_dan_docx, nhan, thu_muc_dm):
+    """Đọc bảng chuyên đề trong biên bản giám định BHXH (.docx) -> danhmuc/bhxh_ky_truoc.json.
+    {nhan: {MA_CD: [nội dung, tổng chi từ chối, BHTT từ chối]}}. File này chứa số liệu nội bộ – không đưa lên mạng."""
+    import re
+    import zipfile
+    x = zipfile.ZipFile(duong_dan_docx).read("word/document.xml").decode("utf-8")
+    kq = {}
+    for tr in re.findall(r"<w:tr[ >].*?</w:tr>", x, re.S):
+        o = [re.sub(r"<[^>]+>", "", c).strip() for c in re.findall(r"<w:tc>.*?</w:tc>", tr, re.S)]
+        if len(o) < 6 or not re.fullmatch(r"[A-Z]{2,3}[\w.]*\d[\w.]*", o[1]):
+            continue
+        tien = [float(re.sub(r"\D", "", v) or 0) for v in o[4:6]]
+        cu = kq.get(o[1])
+        kq[o[1]] = [o[2], tien[0] + (cu[1] if cu else 0), tien[1] + (cu[2] if cu else 0)]
+    p = os.path.join(thu_muc_dm, "bhxh_ky_truoc.json")
+    tat_ca = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+    tat_ca[nhan] = kq
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(tat_ca, f, ensure_ascii=False, indent=1)
+    return len(kq)
+
+
+def doc_ky_truoc(thu_muc_dm):
+    p = os.path.join(thu_muc_dm, "bhxh_ky_truoc.json")
+    return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}

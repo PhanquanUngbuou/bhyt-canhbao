@@ -2,7 +2,7 @@
 
 ## 3.1 – 06/12/2026
 
-Đối chiếu từng chuyên đề với file raw BHXH quý III/2026 và sửa theo đúng cách BHXH tính:
+Đối chiếu từng chuyên đề với file raw BHXH quý III/2026 (thư mục `App BHYT/quý III`) và sửa theo đúng cách BHXH tính:
 
 - **XN.TK.0001**: GPB, tế bào học (áp nhuộm, HE, chọc hút kim nhỏ) làm ≥2 lần/ngày ở BN khám/ngoại trú chuyển về mã này như BHXH. **XN.TK.0002** chỉ còn nội trú.
 - **DV.TK.0001**: thêm X-quang, siêu âm vú, khớp (BHXH Q3 có trừ). Vẫn bỏ CT, MRI, PET vì có chuyên đề riêng.
@@ -14,6 +14,16 @@
 - **TH.CC.0005 thuốc cản quang**: chỉ cảnh báo khi cả đợt không có DVKT dùng cản quang. Bản cũ so ±1 ngày nên báo nhầm ca y lệnh thuốc khác ngày chụp.
 - **DV.TK.0003 thở máy + oxy**: so tổng ngày thở máy/oxy với số ngày giường. Phần vượt bị trừ, trừ oxy trước.
 - **DL.SQ.0008 (mới)**: cảnh báo khi điều dưỡng hoặc KTV đứng tên chỉ định thuốc, DVKT, VTYT đi kèm PTTT (tra chức danh trong danh mục NVYT).
+- **PT.TK.0002 PT gây tê**: học giá gây tê BHXH đã áp (185 dịch vụ) từ file raw. Có giá gây tê: trừ phần chênh. Không có giá phê duyệt: trừ toàn bộ như BHXH (trước đây phần mềm tính 0 đ).
+- **CD.MAY**: học danh sách máy ngoài phụ lục HĐ và DVKT bắt buộc mã máy từ file "máy ko có trong PLHĐ"; dùng được cả khi chưa có may_hop_dong.xlsx.
+- **XN.CN.0001 Khí máu**: so theo thời gian ±60 phút (BHXH trừ Điện giải đồ làm cách khí máu ≤ 52 phút), trước đây đòi trùng y lệnh nên không bắt được.
+- **KT93 Pro-calcitonin**: thêm dòng cảnh báo Pro-calcitonin giá 414.700 đ "không có chỉ định" (BHXH trừ 32/35 dòng); dòng giá 56.100 đ chỉ xét khoảng cách 24 giờ.
+- **TH.SC.0003 L-Ornithin**: nhận cả tên biệt dược Hepa-Merz, Vin-Hepa.
+- **KT08 PTTT thứ 2**: ngày có phẫu thuật thì thủ thuật khác 80%, phẫu thuật thứ 2 50%; tính cả trường hợp BV giảm bằng số lượng 0,8 / 0,5.
+- **XN.TK.0009 LDL**: trừ mọi LDL khi cùng ngày đủ Cholesterol TP, HDL-C, Triglycerid như BHXH; ghi kèm giá trị Triglycerid (XML4) để giải trình.
+- **VT.SQ.0005**: thêm danh sách "kiểm tra" VTYT dùng trong PTTT mà ngày y lệnh không có PTTT (chưa tính tiền, như BHXH).
+- `--hoc-mau` sửa lỗi không nhận file có tên tiếng Việt trên Mac (Unicode NFD) → nhận thêm 5 chuyên đề. Phần học nội bộ lưu ở `danhmuc/hoc_tu_bhxh.json` (không đưa lên GitHub, có trong gói dữ liệu).
+- Bộ chọn mới trong chuyen_de.xlsx: `gia:>=400000` (theo đơn giá); PHAM_VI "±N phút".
 - Kiểu luật KHOANG_CACH có thêm cột MA_BENH để giới hạn nhóm bệnh (`!` = trừ các mã này).
 - Hướng dẫn cách mở phần mềm trên Mac khi macOS chặn file tải từ GitHub.
 

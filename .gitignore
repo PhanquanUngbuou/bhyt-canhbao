@@ -10,6 +10,7 @@ XML_dau_vao/
 danhmuc/nghi_phep.xlsx
 danhmuc/may_hop_dong.xlsx
 danhmuc/gia_gay_te.xlsx
+danhmuc/hoc_tu_bhxh.json
 
 # Môi trường Python
 .venv/

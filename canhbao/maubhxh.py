@@ -5,11 +5,16 @@ Kết quả lưu ở danhmuc/mau_bhxh.json:
   { "mau": {ma_chuyen_de: {"ten_file": ..., "cot": [...], "nguon": ...}},
     "khoa": {ma_khoa: ten_khoa},
     "tru_phim": {"MA_CP|DON_GIA": [muc_tru_1_don_vi, ghi_chu]} }
+Phần học được mang tính nội bộ (giá gây tê, máy ngoài phụ lục HĐ) lưu riêng ở danhmuc/hoc_tu_bhxh.json
+(không đưa lên GitHub, chuyển máy bằng gói dữ liệu):
+  { "gia_gay_te": {MA_CP: [don_gia_gay_te, ghi_chu]},   # 0 = không có giá phê duyệt -> BHXH trừ toàn bộ
+    "may_ngoai_hd": [MA_MAY...], "dv_can_may": [MA_CP...] }
 """
 import collections
 import json
 import os
 import re
+import unicodedata
 
 import openpyxl
 
@@ -38,8 +43,13 @@ def _so(x):
         return None
 
 
+MAY_RX = re.compile(r"^[A-Z]{1,6}\.\d+\.\d{5}\.\d+$")
+
+
 def hoc_mau(thu_muc, duong_dan_json):
     mau, khoa = {}, {}
+    gay_te = {}
+    may_ngoai, dv_can_may = set(), set()
     phim = collections.defaultdict(collections.Counter)
     for goc, _, files in os.walk(thu_muc):
         for t in sorted(files):
@@ -70,16 +80,17 @@ def hoc_mau(thu_muc, duong_dan_json):
                 for r in it:
                     if any(c not in (None, "") for c in r):
                         rows.append(r)
-                    if len(rows) >= 3000:
+                    if len(rows) >= 5000:
                         break
                 if "machuyende" in low:
                     i = low.index("machuyende")
                     ma = next((str(r[i]) for r in rows if i < len(r) and r[i]), None)
                 if not ma:
-                    ma = next((m for pat, m in THEO_TEN_FILE if re.search(pat, t, re.I)), None)
+                    t_nfc = unicodedata.normalize("NFC", t)  # tên file trên macOS ở dạng NFD
+                    ma = next((m for pat, m in THEO_TEN_FILE if re.search(pat, t_nfc, re.I)), None)
                 if not ma:
                     continue
-                ten_file = os.path.splitext(t)[0].strip(" _")
+                ten_file = unicodedata.normalize("NFC", os.path.splitext(t)[0]).strip(" _")
                 cu = mau.get(ma)
                 # ưu tiên mẫu nhiều cột nhất (file đầy đủ nhất)
                 cua_file.append(ma)
@@ -93,6 +104,21 @@ def hoc_mau(thu_muc, duong_dan_json):
                             if ia < len(r) and ib < len(r) and r[ia] and r[ib] and ";" not in str(r[ia]) \
                                     and str(r[ib]) != str(r[ia]):
                                 khoa[str(r[ia])] = str(r[ib])
+                cot = lambda r, c: r[low.index(c)] if c in low and low.index(c) < len(r) else None
+                # giá gây tê BHXH đã áp (file PT gây tê)
+                if ma == "PT.TK.0002" and "dongiagayte" in low:
+                    for r in rows:
+                        mc, g = cot(r, "macp"), _so(cot(r, "dongiagayte"))
+                        if mc and g is not None:
+                            gay_te[str(mc).strip()] = [g, str(cot(r, "ghichugayte") or "").strip()]
+                # máy không có trong phụ lục hợp đồng: tên sheet là mã máy; sheet khác = DVKT không ghi mã máy
+                if ma == "CD.MAY":
+                    if MAY_RX.match(ws.title.strip()):
+                        may_ngoai.add(ws.title.strip())
+                    else:
+                        for r in rows:
+                            if cot(r, "macp") and not cot(r, "mamay"):
+                                dv_can_may.add(str(cot(r, "macp")).strip())
                 # mức trừ phim / đơn vị (file không in phim)
                 if ma == "CD.TK.0005":
                     ix = {c: low.index(c) for c in ("macp", "dongiabv", "soluong", "tylett") if c in low}
@@ -116,6 +142,11 @@ def hoc_mau(thu_muc, duong_dan_json):
     kq = {"mau": mau, "khoa": khoa, "tru_phim": tru_phim}
     with open(duong_dan_json, "w", encoding="utf-8") as f:
         json.dump(kq, f, ensure_ascii=False, indent=1)
+    noi_bo = {"gia_gay_te": gay_te, "may_ngoai_hd": sorted(may_ngoai), "dv_can_may": sorted(dv_can_may)}
+    if gay_te or may_ngoai or dv_can_may:
+        with open(os.path.join(os.path.dirname(duong_dan_json), "hoc_tu_bhxh.json"), "w", encoding="utf-8") as f:
+            json.dump(noi_bo, f, ensure_ascii=False, indent=1)
+    kq["noi_bo"] = {k: len(v) for k, v in noi_bo.items()}
     return kq
 
 

@@ -216,14 +216,15 @@ def ldl(ctx):
             t = " | ".join(ten(r) for r in rs)
             if co("Cholesterol toàn phần", t) and co("HDL", t) and co("Triglycerid", t):
                 tg_ = _tg_xml4(ctx, lk)
-                if tg_ and max(tg_) > 4.5:
-                    continue
+                cao = bool(tg_ and max(tg_) > 4.5)
                 for r in rs:
                     if co(r"LDL", ten(r)):
+                        # BHXH Q3/2026 trừ toàn bộ LDL khi đủ 3 XN cùng ngày, không xét giá trị TG
                         out.append(cb(h, r, so(r.get("THANH_TIEN_BH")),
-                                      "Cùng ngày có Cholesterol TP, HDL-C, Triglycerid"
-                                      + (f" (TG {max(tg_):.2f} mmol/L ≤ 4,5)" if tg_ else "")
-                                      + ": LDL-C tính bằng công thức theo QĐ 374/QĐ-BYT"))
+                                      "Cùng ngày có Cholesterol TP, HDL-C, Triglycerid: LDL-C tính bằng công thức (QĐ 374/QĐ-BYT)"
+                                      + (f". TG {max(tg_):.2f} mmol/L > 4,5 → định lượng LDL trực tiếp là hợp lý, cần giải trình"
+                                         if cao else (f" (TG {max(tg_):.2f} mmol/L ≤ 4,5)" if tg_ else "")),
+                                      them={"Triglycerid_mmol_L": max(tg_) if tg_ else ""}))
     return out
 
 
@@ -304,27 +305,58 @@ def pttt_thu_hai(ctx):
                 continue
             pt.sort(key=lambda r: -so(r.get("DON_GIA_BH")))
             for r in pt[1:]:
-                ty_le = so(r.get("TYLE_TT_DV") or 100)
+                # BV có lúc giảm bằng SO_LUONG (0,8 / 0,5) thay vì TYLE_TT_DV -> tính tỷ lệ thực trả
+                sl = so(r.get("SO_LUONG"))
+                n, ty_le = (1, so(r.get("TYLE_TT_DV") or 100) * sl) if 0 < sl < 1 else (sl, so(r.get("TYLE_TT_DV") or 100))
                 dung = 50 if r.get("MA_NHOM") == "8" else 80
-                if ty_le > dung:
-                    out.append(cb(h, r, so(r.get("DON_GIA_BH")) * so(r.get("SO_LUONG")) * (ty_le - dung) / 100,
-                                  f"Đang {ty_le:g}%, BHXH chỉ trả {dung}% (PTTT chính: {ten(pt[0])[:40]})"))
+                if ty_le > dung + 0.5:
+                    out.append(cb(h, r, so(r.get("DON_GIA_BH")) * n * (ty_le - dung) / 100,
+                                  f"{'Phẫu thuật' if dung == 50 else 'Thủ thuật'} thứ 2 trong ngày y lệnh: đang thanh toán {ty_le:g}%, "
+                                  f"BHXH chỉ trả {dung}% (PTTT chính 100%: {ten(pt[0])[:50]})",
+                                  them={"So_luong_tham_dinh": dung / 100, "PTTT_chinh": ten(pt[0])}))
     return out
 
 
 @luat("PT.TK.0002", "Phẫu thuật khai PP_VO_CAM khác 'gây mê' – BHXH áp giá gây tê", "Tự động",
       "Phụ lục VI TT 21/2024/TT-BYT; QĐ 130/3176 (trường PP_VO_CAM); CV 1731/BHXH-GĐĐT")
 def vo_cam(ctx):
+    """Cách BHXH quý III/2026 (file PT gây tê): mọi PT có PP_VO_CAM khác 1 (gây mê) đều bị soát.
+    - Có giá gây tê được phê duyệt: trừ (đơn giá BV − giá gây tê) × SL × tỷ lệ, cộng lại thuốc/oxy nếu có theo ghi chú QĐ.
+    - Không có giá gây tê phê duyệt (BHXH ghi 0): trừ toàn bộ – "Ko thanh toán PT gây tê do ko có giá phê duyệt".
+    Giá lấy từ danhmuc/gia_gay_te.xlsx (ưu tiên) rồi tới giá học từ file BHXH (danhmuc/hoc_tu_bhxh.json)."""
     gia_te = ctx.dm.get("gia_gay_te", {})
+    gia_bhxh = ctx.dm.get("gia_gay_te_bhxh", {})
     out = []
     for lk, h in ctx.hs.items():
         for r in ctx.dv[lk]:
-            if r.get("MA_NHOM") == "8" and (r.get("PP_VO_CAM") or "") not in ("1",):
-                dg_te = gia_te.get(r.get("MA_DICH_VU"))
-                gt = (so(r.get("DON_GIA_BH")) - dg_te) * so(r.get("SO_LUONG")) * so(r.get("TYLE_TT_DV") or 100) / 100 if dg_te else 0
-                out.append(cb(h, r, max(gt, 0),
-                              f"PP_VO_CAM='{r.get('PP_VO_CAM')}'. Nếu mổ gây mê: sửa thành 1 và có phiếu gây mê; nếu gây tê: dùng giá gây tê"
-                              + ("" if dg_te else " (chưa có giá gây tê trong danhmuc/gia_gay_te.xlsx)")))
+            if r.get("MA_NHOM") != "8" or (r.get("PP_VO_CAM") or "") in ("1",):
+                continue
+            ma = r.get("MA_DICH_VU")
+            sl_tl = so(r.get("SO_LUONG")) * so(r.get("TYLE_TT_DV") or 100) / 100
+            ghi = ""
+            if ma in gia_te:
+                dg_te, nguon = gia_te[ma], "gia_gay_te.xlsx"
+            elif ma in gia_bhxh:
+                (dg_te, ghi), nguon = gia_bhxh[ma], "giá BHXH đã áp"
+            else:
+                dg_te, nguon = None, ""
+            pp = f"PP_VO_CAM='{r.get('PP_VO_CAM')}' (không phải gây mê). "
+            if dg_te:
+                gt = max((so(r.get("DON_GIA_BV") or r.get("DON_GIA_BH")) - dg_te) * sl_tl, 0)
+                ly = pp + f"Áp giá gây tê {dg_te:,.0f} đ ({nguon}); cộng lại tiền thuốc, oxy nếu có theo ghi chú QĐ phê duyệt" \
+                    + (f": {ghi}" if ghi else "") + ". Nếu thực tế mổ gây mê: sửa PP_VO_CAM = 1 và có phiếu gây mê."
+                dd = "Cộng lại tiền thuốc, oxy nếu có theo ghi chú QD phê duyệt"
+            elif dg_te == 0:
+                gt = so(r.get("THANH_TIEN_BH"))
+                ly = pp + "Dịch vụ không có giá gây tê được phê duyệt → BHXH không thanh toán PT gây tê (trừ toàn bộ). " \
+                          "Nếu thực tế mổ gây mê: sửa PP_VO_CAM = 1 và có phiếu gây mê."
+                dd = "Ko thanh toán PT gây tê do ko có giá phê duyệt"
+            else:
+                gt = so(r.get("THANH_TIEN_BH"))
+                ly = pp + "Chưa thấy giá gây tê phê duyệt cho mã này (không có trong file BHXH đã học, không có trong " \
+                          "gia_gay_te.xlsx) → BHXH sẽ trừ toàn bộ như dịch vụ không có giá gây tê. Kiểm tra QĐ phê duyệt giá."
+                dd = "Ko thanh toán PT gây tê do ko có giá phê duyệt"
+            out.append(cb(h, r, gt, ly, them={"Don_gia_gay_te": dg_te or 0, "Ghi_chu_gay_te": ghi, "Danh_dau": dd}))
     return out
 
 
@@ -378,7 +410,22 @@ def vtyt_ngoai_gia(ctx):
             if r.get("MA_NHOM") == "10" and r.get("MA_DICH_VU") and r["MA_DICH_VU"] not in dvkt:
                 out.append(cb(h, r, so(r.get("THANH_TIEN_BH")),
                               f"VTYT ghi kèm DVKT {r['MA_DICH_VU']} nhưng hồ sơ không có DVKT này"))
+        # Như BHXH Q3/2026 (danhdautru 'kiểm tra'): VTYT ngoài giá dùng trong PTTT mà ngày y lệnh không có PTTT nào
+        ngay_pttt = {ngay(x) for x in ctx.dv[lk] if x.get("MA_NHOM") in ("8", "18")
+                     or (x.get("MA_NHOM") == "2" and co(r"nút mạch|can thiệp|xóa nền|xoá nền|đặt|dẫn lưu|sinh thiết", ten(x)))}
+        for r in ctx.dv[lk]:
+            if r.get("MA_NHOM") == "10" and co(VT_PTTT, ten(r)) and not co(r"khóa ba|khoá ba|ba ngã|3 ngã|3 chạc|ba chạc", ten(r)) \
+                    and ngay(r) not in ngay_pttt \
+                    and not (r.get("MA_DICH_VU") and r["MA_DICH_VU"] not in dvkt):
+                out.append(cb(h, r, 0.0, "VTYT ngoài giá dùng trong PTTT nhưng ngày y lệnh không có PTTT nào"
+                              + ("" if ngay_pttt else " (cả đợt không có PTTT)")
+                              + " – BHXH đưa vào danh sách kiểm tra, chưa trừ",
+                              them={"Danh_dau_tru": "kiểm tra"}))
     return out
+
+
+VT_PTTT = (r"clip|kẹp|kìm|khóa|buồng tiêm|port|dẫn lưu|drain|mở đường vào|introducer|sheath|đầu đốt|dao harmonic|"
+           r"dây dao|ghim|băng đạn|cắt khâu|khâu nối|stapler|guide ?wire|dây dẫn đường|vi ống thông|micro-?catheter|lưỡi dao")
 
 
 @luat("DL.KH.0003", "Y lệnh nằm ngoài thời gian vào – ra của đợt điều trị", "Tự động",
@@ -437,15 +484,26 @@ def bac_si_nghi(ctx):
 @luat("CD.MAY", "DVKT thực hiện trên máy không có trong phụ lục hợp đồng", "Tự động",
       "Hợp đồng KCB BHYT 2026 và phụ lục thiết bị (cần file danhmuc/may_hop_dong.xlsx)")
 def may_ngoai_hd(ctx):
+    """1) Mã máy không có trong phụ lục HĐ: danh sách máy HĐ (may_hop_dong.xlsx) nếu có, nếu không dùng danh sách máy
+    BHXH đã liệt kê (học từ file 'máy ko có trong PLHĐ'). 2) DVKT BHXH yêu cầu có mã máy mà XML để trống."""
     may = ctx.dm.get("may_hop_dong")
-    if not may:
+    ngoai = ctx.dm.get("may_ngoai_hd") or set()
+    can_may = ctx.dm.get("dv_can_may") or set()
+    if not (may or ngoai or can_may):
         return []
     out = []
     for lk, h in ctx.hs.items():
         for r in ctx.dv[lk]:
             m = (r.get("MA_MAY") or "").strip()
-            if m and any(x.strip() not in may for x in m.split(";") if x.strip()):
-                out.append(cb(h, r, so(r.get("THANH_TIEN_BH")), f"Mã máy {m} không có trong phụ lục hợp đồng"))
+            ds = [x.strip() for x in m.split(";") if x.strip()]
+            sai = [x for x in ds if (may and x not in may) or x in ngoai]
+            if sai:
+                out.append(cb(h, r, so(r.get("THANH_TIEN_BH")), f"Mã máy {';'.join(sai)} không có trong phụ lục hợp đồng",
+                              them={"Ma_may": m}))
+            elif not ds and r.get("MA_DICH_VU") in can_may:
+                out.append(cb(h, r, so(r.get("THANH_TIEN_BH")),
+                              "DVKT không ghi mã máy (BHXH quý III đã xuất toán dịch vụ này khi thiếu mã máy trong PLHĐ)",
+                              them={"Ma_may": ""}))
     return out
 
 

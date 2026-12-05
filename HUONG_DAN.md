@@ -137,6 +137,8 @@ Khi nhận bộ file chuyên đề mới từ BHXH: trên trang, mục **Học m
 .venv/bin/python chay.py --hoc-mau "/đường/dẫn/thư mục BHXH"
 ```
 
+Lệnh này còn học giá gây tê BHXH đã áp và danh sách máy ngoài phụ lục hợp đồng, lưu ở `danhmuc/hoc_tu_bhxh.json` (nội bộ, không đưa lên GitHub; chuyển máy bằng gói dữ liệu).
+
 Phần mềm học tên file, thứ tự cột, tên khoa và **mức trừ phim từng dịch vụ** (từ file "ko in phim"), lưu ở `danhmuc/mau_bhxh.json`.
 
 ### Nạp bảng giá TT 22/2023 (khi Bộ Y tế sửa giá)

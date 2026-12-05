@@ -33,7 +33,7 @@ def _ma_cua(r):
 def _dk_don(dk):
     am = dk.startswith("!")
     dk = dk[1:].strip() if am else dk
-    if ":" in dk and dk.split(":", 1)[0].lower() in ("ten", "nhom", "duong", "bang", "truong", "ma"):
+    if ":" in dk and dk.split(":", 1)[0].lower() in ("ten", "nhom", "duong", "bang", "truong", "ma", "gia"):
         loai, gt = dk.split(":", 1)
         loai = loai.lower()
     else:
@@ -49,6 +49,13 @@ def _dk_don(dk):
             else (lambda r: (r.get("DUONG_DUNG") or "") == gt)
     elif loai == "bang":
         f = lambda r: r.get("_BANG") == gt.lower()
+    elif loai == "gia":  # gia:>=400000 | gia:<100000 | gia:414700 (đơn giá BV)
+        m_ = re.match(r"(>=|<=|>|<|=)?\s*([\d.,]+)", gt)
+        op = (m_.group(1) or "=") if m_ else "="
+        nguong = float(m_.group(2).replace(".", "").replace(",", ".")) if m_ else -1
+        so_ = lambda r: float(str(r.get("DON_GIA_BV") or r.get("DON_GIA_BH") or r.get("DON_GIA") or 0))
+        f = {">=": lambda r: so_(r) >= nguong, "<=": lambda r: so_(r) <= nguong, ">": lambda r: so_(r) > nguong,
+             "<": lambda r: so_(r) < nguong, "=": lambda r: abs(so_(r) - nguong) < 1}[op]
     elif loai == "truong":
         ten, _, vals = gt.partition("=")
         ds = set(vals.split("|"))
@@ -102,6 +109,10 @@ def _trong_pham_vi(a, b, pham_vi):
         return a.get("NGAY_YL") == b.get("NGAY_YL")
     if "đợt" in p or "dot" in p:
         return True
+    m_ = re.search(r"(\d+)\s*phút", p)
+    if m_:  # ±N phút giữa 2 thời điểm y lệnh
+        ta, tb = tg(a.get("NGAY_YL")), tg(b.get("NGAY_YL"))
+        return bool(ta and tb and abs((ta - tb).total_seconds()) <= int(m_.group(1)) * 60)
     if "±1" in p or "+-1" in p or "1 ngày" in p:
         ta, tb = tg(_ngay(a)), tg(_ngay(b))
         return bool(ta and tb and abs((ta - tb).days) <= 1)

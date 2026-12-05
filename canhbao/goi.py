@@ -7,7 +7,7 @@ import os
 import zipfile
 
 FILE_NOI_BO = ["danhmuc/nhan_vien.xlsx", "danhmuc/bhxh_ky_truoc.json", "danhmuc/nghi_phep.xlsx",
-               "danhmuc/may_hop_dong.xlsx", "danhmuc/gia_gay_te.xlsx"]
+               "danhmuc/may_hop_dong.xlsx", "danhmuc/gia_gay_te.xlsx", "danhmuc/hoc_tu_bhxh.json"]
 LICH_SU = "dulieu/canhbao.db"
 
 

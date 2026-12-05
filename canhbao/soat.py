@@ -22,7 +22,9 @@ def kiem_tra_chuyen_de():
 
 def hoc_mau(thu_muc, bao=print):
     kq = maubhxh.hoc_mau(thu_muc, FILE_MAU)
-    bao(f"Đã học {len(kq['mau'])} mẫu chuyên đề, {len(kq['khoa'])} tên khoa, {len(kq['tru_phim'])} mức trừ phim.")
+    bao(f"Đã học {len(kq['mau'])} mẫu chuyên đề, {len(kq['khoa'])} tên khoa, {len(kq['tru_phim'])} mức trừ phim"
+        + (f", {kq['noi_bo']['gia_gay_te']} giá gây tê, {kq['noi_bo']['may_ngoai_hd']} máy ngoài PLHĐ, "
+           f"{kq['noi_bo']['dv_can_may']} DVKT bắt buộc mã máy (lưu danhmuc/hoc_tu_bhxh.json)" if kq.get("noi_bo") else "") + ".")
     return kq
 
 
@@ -52,8 +54,10 @@ def soat(nguon, bao=print):
     ctx.mau = mau
     kq = chuyende.chay(ctx, ds_cd)
     ra = [h.get("NGAY_RA", "")[:8] for h in ctx.hs.values() if h.get("NGAY_RA")]
-    thieu = [n for n, k in (("nghi_phep.xlsx", "nghi_phep"), ("may_hop_dong.xlsx", "may_hop_dong"),
-                            ("gia_gay_te.xlsx", "gia_gay_te")) if k not in ctx.dm]
+    thieu = [n for n, k in (("nghi_phep.xlsx", "nghi_phep"), ("may_hop_dong.xlsx hoặc --hoc-mau", "may_ngoai_hd"),
+                            ("gia_gay_te.xlsx hoặc --hoc-mau", "gia_gay_te_bhxh")) if k not in ctx.dm
+             and not (k == "may_ngoai_hd" and "may_hop_dong" in ctx.dm)
+             and not (k == "gia_gay_te_bhxh" and "gia_gay_te" in ctx.dm)]
     thong_tin = {
         "Nguồn dữ liệu": nguon,
         "Số hồ sơ soát": f"{so_hs:,}",

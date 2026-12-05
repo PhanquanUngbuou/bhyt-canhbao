@@ -40,6 +40,17 @@ def _ngay(x):
 
 def doc_danh_muc(thu_muc_dm):
     dm = {}
+    # học từ file raw BHXH (chay.py --hoc-mau): giá gây tê BHXH đã áp, máy ngoài phụ lục HĐ
+    p = os.path.join(thu_muc_dm, "hoc_tu_bhxh.json")
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as f:
+            hoc = json.load(f)
+        if hoc.get("gia_gay_te"):
+            dm["gia_gay_te_bhxh"] = {k: (float(v[0]), v[1]) for k, v in hoc["gia_gay_te"].items()}
+        if hoc.get("may_ngoai_hd"):
+            dm["may_ngoai_hd"] = set(hoc["may_ngoai_hd"])
+        if hoc.get("dv_can_may"):
+            dm["dv_can_may"] = set(hoc["dv_can_may"])
     p = os.path.join(thu_muc_dm, "nghi_phep.xlsx")
     if os.path.exists(p):
         dm["nghi_phep"] = []

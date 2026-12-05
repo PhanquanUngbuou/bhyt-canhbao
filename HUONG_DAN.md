@@ -28,7 +28,9 @@ Có thể chạy không qua giao diện:
 
 ## 3. Đọc kết quả
 
-Mỗi lần soát tạo một thư mục `ketqua/CanhBao_<ngày giờ>/`, gồm:
+Mỗi lần soát tạo một thư mục `ketqua/CanhBao_<ngày giờ>/` nằm trong thư mục phần mềm. Trên máy KHTH, đường dẫn là `Desktop/KHTH/App BHYT/CanhBaoBHYT/ketqua/`. Thư mục có ngày giờ mới nhất là lần soát gần nhất. Trên trang phần mềm, mục **Các lần soát trước** có link mở lại từng lần, trong đó có nút tải file Excel tổng hợp.
+
+Thư mục mỗi lần soát gồm:
 
 - **`00_TONG_HOP_CHUYEN_DE_<từ ngày>-<đến ngày>.xlsx`**: file chính để gửi lãnh đạo và các khoa.
   - **Sheet Tổng hợp:**
@@ -140,7 +142,35 @@ Chuyên đề "VTYT đã bao gồm trong giá DVKT" (VT.SQ.0006_1) tra ghi chú 
 
 Kết quả lưu ở `danhmuc/gia_tt22.json`. Khung giờ khám ngoại trú, giá giường HSCC và số ngày giường ngoại khoa tối đa sau mổ nằm trong `danhmuc/cau_hinh.json`.
 
-## 6. Bảo mật
+## 6. Chuyển sang máy khác
+
+GitHub chỉ chứa phần mềm. Dữ liệu nội bộ phải mang sang máy mới bằng USB hoặc ổ mạng của BV:
+- danh mục NVYT;
+- số liệu biên bản BHXH;
+- nghỉ phép, máy hợp đồng, giá gây tê;
+- lịch sử hồ sơ.
+
+**Trên máy cũ**, đóng gói:
+
+```bash
+.venv/bin/python chay.py --dong-goi "/Volumes/USB/goi_canhbao.zip" --kem-lich-su
+```
+
+`--kem-lich-su` thêm file `dulieu/canhbao.db`, khoảng 10–15 MB. Các luật so với lần trước (Zoledronic, HbA1c, mỡ máu, PET/CT) cần lịch sử này. File có dữ liệu người bệnh. Không cần lịch sử thì bỏ chữ `--kem-lich-su`.
+
+**Trên máy mới:**
+
+1. Lấy phần mềm. Cách 1: tải từ GitHub (repo private, cần tài khoản được mời). Cách 2: chép cả thư mục `CanhBaoBHYT`, trừ thư mục `.venv`.
+2. Bấm đúp `Mo_phan_mem_Mac.command` (Mac) hoặc `Mo_phan_mem_Windows.bat` (Windows) một lần để phần mềm tự cài thư viện.
+3. Nạp gói:
+
+```bash
+.venv/bin/python chay.py --mo-goi "/Volumes/USB/goi_canhbao.zip"
+```
+
+Trên Windows thay `.venv/bin/python` bằng `.venv\Scripts\python`.
+
+## 7. Bảo mật
 
 - Thư mục `dulieu` và `ketqua` chứa thông tin người bệnh. Không gửi qua mạng xã hội hoặc email ngoài.
 - Muốn xoá dữ liệu cũ: tắt phần mềm, rồi xoá file `dulieu/canhbao.db`.

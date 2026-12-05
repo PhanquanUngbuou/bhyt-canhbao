@@ -22,9 +22,14 @@ def _trang_chu():
         return baocao.trang_html(f"<meta http-equiv=refresh content=3><h2>Đang soát…</h2><div class=tt>{nk}</div>")
     loi = f"<p class=loi><b>Lỗi:</b> {e(tt['loi'])}</p>" if tt["loi"] else ""
     cu = sorted((f for f in os.listdir(soat.THU_MUC_KQ)
-                 if os.path.isfile(os.path.join(soat.THU_MUC_KQ, f, "00_TONG_HOP.html"))), reverse=True)[:10] \
+                 if os.path.isfile(os.path.join(soat.THU_MUC_KQ, f, "00_TONG_HOP.html"))),
+                key=lambda f: os.path.getmtime(os.path.join(soat.THU_MUC_KQ, f)), reverse=True)[:10] \
         if os.path.isdir(soat.THU_MUC_KQ) else []
-    ds_cu = "".join(f"<li><a href='/ketqua/{urllib.parse.quote(f)}/00_TONG_HOP.html'>{e(f)}</a></li>" for f in cu)
+    ds_cu = "".join(
+        f"<li><a href='/ketqua/{urllib.parse.quote(f)}/00_TONG_HOP.html'>{e(f)}</a> "
+        f"<form method=post action=/mo_ket_qua style='display:inline;padding:0;border:0;margin:0;background:none'>"
+        f"<input type=hidden name=ten value='{e(f)}'><button style='padding:2px 8px;font-size:12px'>Mở thư mục</button></form></li>"
+        for f in cu)
     form = f"""
 <form method=post action=/chay>
   <div><b>Thư mục (hoặc file .zip) chứa XML cần soát</b></div>
@@ -33,7 +38,10 @@ def _trang_chu():
 </form>{loi}"""
     kq = tt["ket_qua"]
     than = form + (f"<h2>Kết quả lần soát vừa rồi</h2>" + kq["than"] if kq else "")
-    than += f"<h2>Các lần soát trước</h2><ul>{ds_cu or '<li>Chưa có</li>'}</ul>"
+    than += (f"<h2>Các lần soát trước</h2><p class=chu>Kết quả nằm trong <code>{e(soat.THU_MUC_KQ)}</code>. "
+             f"Mỗi lần soát 1 thư mục, tên = ngày giờ soát + khoảng ngày ra viện. File chính: <b>00_TONG_HOP_CHUYEN_DE_….xlsx</b>.</p>"
+             f"<form method=post action=/mo_ket_qua style='display:inline'><button>Mở thư mục kết quả</button></form>"
+             f"<ul>{ds_cu or '<li>Chưa có</li>'}</ul>")
     than += _muc_chuyen_de()
     return baocao.trang_html(than)
 
@@ -119,6 +127,12 @@ class XuLy(BaseHTTPRequestHandler):
     def do_POST(self):
         n = int(self.headers.get("Content-Length") or 0)
         du_lieu = urllib.parse.parse_qs(self.rfile.read(n).decode("utf-8"))
+        if self.path == "/mo_ket_qua":
+            os.makedirs(soat.THU_MUC_KQ, exist_ok=True)
+            ten = (du_lieu.get("ten") or [""])[0]
+            p = os.path.realpath(os.path.join(soat.THU_MUC_KQ, ten)) if ten else soat.THU_MUC_KQ
+            if p.startswith(os.path.realpath(soat.THU_MUC_KQ)) and os.path.isdir(p):
+                _mo_file(p)
         if self.path == "/mo_chuyen_de":
             soat.kiem_tra_chuyen_de()  # tạo file nếu chưa có
             _mo_file(soat.FILE_CD)

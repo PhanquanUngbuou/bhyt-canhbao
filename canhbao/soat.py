@@ -12,6 +12,7 @@ DB = os.path.join(GOC, "dulieu", "canhbao.db")
 DAU_VAO_MAC_DINH = os.path.join(GOC, "XML_dau_vao")
 FILE_CD = os.path.join(THU_MUC_DM, "chuyen_de.xlsx")
 FILE_MAU = os.path.join(THU_MUC_DM, "mau_bhxh.json")
+TEN_TM_BHXH = "File_tung_chuyen_de_mau_BHXH"
 
 
 def kiem_tra_chuyen_de():
@@ -67,12 +68,18 @@ def soat(nguon, bao=print):
         "Mẫu cột BHXH": f"{len(mau.get('mau', {}))} chuyên đề" if mau.get("mau") else "chưa học – dùng cột chuẩn",
         "Lưu ý": "Số tiền là ước tính theo cách BHXH đã trừ các quý trước; kết luận cuối cùng thuộc về giám định viên.",
     }
-    ten = "CanhBao_" + datetime.now().strftime("%Y%m%d_%H%M%S")
+    # Tên thư mục: thời điểm soát (để xếp đúng thứ tự) + khoảng ngày ra viện của dữ liệu
+    khoang = f"RV_{min(ra)[6:8]}.{min(ra)[4:6]}-{max(ra)[6:8]}.{max(ra)[4:6]}.{max(ra)[:4]}" if ra else "RV_khong_ro"
+    ten = datetime.now().strftime("%Y-%m-%d_%Hh%M") + "_" + khoang
+    i = 2
+    while os.path.exists(os.path.join(THU_MUC_KQ, ten)):  # soát 2 lần trong cùng 1 phút
+        ten = datetime.now().strftime("%Y-%m-%d_%Hh%M") + f"_{khoang}_lan{i}"
+        i += 1
     thu_muc_lan = os.path.join(THU_MUC_KQ, ten)
     os.makedirs(thu_muc_lan)
-    files = xuatbhxh.xuat_tat_ca(kq, mau, thu_muc_lan, dv=ctx.dv)
-    ten_so = "00_TONG_HOP_CHUYEN_DE" + (f"_{min(ra)[6:8]}{min(ra)[4:6]}-{max(ra)[6:8]}{max(ra)[4:6]}{max(ra)[:4]}" if ra else "")
-    p_xlsx = os.path.join(thu_muc_lan, ten_so + ".xlsx")
+    thu_muc_bhxh = os.path.join(thu_muc_lan, TEN_TM_BHXH)
+    files = xuatbhxh.xuat_tat_ca(kq, mau, thu_muc_bhxh, dv=ctx.dv)
+    p_xlsx = os.path.join(thu_muc_lan, f"00_TONG_HOP_CHUYEN_DE_{khoang}.xlsx")
     bao("Đang ghi file tổng hợp các chuyên đề ...")
     nv = {}
     try:  # tên BS ký giấy ra viện (XML7) làm dự phòng; danh mục NVYT (danhmuc/nhan_vien.xlsx) ưu tiên
@@ -89,7 +96,7 @@ def soat(nguon, bao=print):
                    ds_cd=ds_cd, nhan_vien=nv)
     def than_html(tien_to):
         return baocao.html_tong_hop(kq, thong_tin, link_excel=tien_to + os.path.basename(p_xlsx),
-                                    lien_ket={m: tien_to + os.path.basename(p) for m, p in files.items()},
+                                    lien_ket={m: tien_to + TEN_TM_BHXH + "/" + os.path.basename(p) for m, p in files.items()},
                                     ten_khoa=mau.get("khoa"))
     than = than_html("")
     p_html = os.path.join(thu_muc_lan, "00_TONG_HOP.html")

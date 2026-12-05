@@ -28,7 +28,9 @@ Có thể chạy không qua giao diện:
 
 ## 3. Đọc kết quả
 
-Mỗi lần soát tạo một thư mục `ketqua/CanhBao_<ngày giờ>/` nằm trong thư mục phần mềm. Trên máy KHTH, đường dẫn là `Desktop/KHTH/App BHYT/CanhBaoBHYT/ketqua/`. Thư mục có ngày giờ mới nhất là lần soát gần nhất. Trên trang phần mềm, mục **Các lần soát trước** có link mở lại từng lần, trong đó có nút tải file Excel tổng hợp.
+Kết quả nằm trong thư mục `ketqua` của phần mềm. Trên máy KHTH, đường dẫn là `Desktop/KHTH/App BHYT/CanhBaoBHYT/ketqua/`. Trên trang phần mềm có nút **Mở thư mục kết quả**.
+
+Mỗi lần soát tạo một thư mục, tên gồm ngày giờ soát và khoảng ngày ra viện của dữ liệu, VD `2026-12-06_00h03_RV_26.11-03.12.2026`. Thư mục xếp theo thời gian, cái cuối là lần mới nhất.
 
 Thư mục mỗi lần soát gồm:
 
@@ -48,7 +50,7 @@ Thư mục mỗi lần soát gồm:
       - **4 cột vàng để khoa điền:** xác nhận, cách xử lý (chọn từ danh sách), nội dung giải trình, người giải trình.
     - Mỗi đợt điều trị một màu nền xen kẽ. Dòng cuối tự cộng theo bộ lọc.
 - **00_TONG_HOP.html:** xem nhanh trên trình duyệt.
-- **Mỗi chuyên đề một file** đặt tên và xếp cột **giống file raw BHXH gửi** (VD `01916_Q3.26 ko in phim.xlsx`), dùng khi cần đối chiếu đúng mẫu BHXH.
+- Thư mục con **File_tung_chuyen_de_mau_BHXH**: mỗi chuyên đề một file đặt tên và xếp cột **giống file raw BHXH gửi** (VD `01916_Q3.26 ko in phim.xlsx`), dùng khi cần đối chiếu đúng mẫu BHXH.
 
 ### Tên bác sĩ
 

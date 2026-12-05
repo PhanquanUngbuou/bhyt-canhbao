@@ -35,17 +35,28 @@ Mỗi lần soát tạo một thư mục `ketqua/CanhBao_<ngày giờ>/`, gồm:
     - Phần A là các chuyên đề đã chạy: số hồ sơ, số dòng, tiền ước trừ, khoa nhiều cảnh báo nhất, số tiền BHXH đã từ chối các quý trước. **Bấm vào mã chuyên đề để nhảy sang sheet chi tiết.**
     - Phần B là các chuyên đề chưa chạy được, chạy một phần hoặc cần xác nhận quy tắc, kèm thông tin còn thiếu và đơn vị có thể cung cấp.
     - Phần C là thông tin lần soát.
+  - **Sheet Giải thích:** ý nghĩa 3 nhóm (Tự động, Cần xem, Nhắc), cách tính tiền trừ, ý nghĩa từng cột, cách khoa điền, và từng chuyên đề nói bằng lời thường.
   - **Sheet Theo khoa:** số cảnh báo và tiền của từng khoa.
   - **Mỗi chuyên đề có phát hiện một sheet**, viết cho bác sĩ, điều dưỡng, KTV đọc:
-    - Đầu sheet ghi vì sao BHXH trừ, căn cứ, việc cần làm.
+    - Đầu sheet có 3 dòng màu: BHXH kiểm tra gì, bị trừ phần nào, khoa cần làm gì. Nội dung này sửa ở 3 cột GIAI_THICH, PHAN_BI_TRU, VIEC_CAN_LAM trong `danhmuc/chuyen_de.xlsx`.
     - Bảng chia 4 nhóm cột:
       - Người bệnh và đợt điều trị: khoa, họ tên, năm sinh, thẻ, ngày vào/ra, chẩn đoán, mã LK.
-      - Chi phí bị cảnh báo: ngày y lệnh, ngày thực hiện, tên dịch vụ, số lượng, đơn giá, tiền, BS chỉ định, người thực hiện, mã máy.
-      - Cảnh báo: vì sao, hướng giải trình, tiền ước trừ, các PTTT trong đợt.
+      - Chi phí bị cảnh báo: ngày y lệnh, tên và mã BS chỉ định, tên dịch vụ, số lượng, đơn giá, tiền, tên và mã người thực hiện, mã máy.
+      - Cảnh báo: vì sao, bị trừ bao nhiêu (toàn bộ hay một phần), hướng giải trình, tiền ước trừ, các PTTT trong đợt.
       - **4 cột vàng để khoa điền:** xác nhận, cách xử lý (chọn từ danh sách), nội dung giải trình, người giải trình.
     - Mỗi đợt điều trị một màu nền xen kẽ. Dòng cuối tự cộng theo bộ lọc.
 - **00_TONG_HOP.html:** xem nhanh trên trình duyệt.
 - **Mỗi chuyên đề một file** đặt tên và xếp cột **giống file raw BHXH gửi** (VD `01916_Q3.26 ko in phim.xlsx`), dùng khi cần đối chiếu đúng mẫu BHXH.
+
+### Tên bác sĩ
+
+XML chỉ có mã CCHN. Tên lấy từ danh mục NVYT đã gửi BHXH (FileNhanVienYTe). Khi danh mục thay đổi, nạp lại:
+
+```bash
+.venv/bin/python chay.py --nap-nhan-vien "/đường/dẫn/FileNhanVienYTe.xlsx"
+```
+
+Phần mềm chỉ giữ mã CCHN, họ tên, khoa, chức danh, phạm vi chuyên môn vào `danhmuc/nhan_vien.xlsx` (không giữ CCCD, ngày sinh). File này **không đưa lên GitHub**.
 
 ### Danh sách chuyên đề chưa chạy được
 

@@ -46,6 +46,9 @@ def _ban_ghi(root_noi_dung, loai):
         con_el = list(el)
         if con_el and all(len(c) == 0 for c in con_el) and el is not root_noi_dung:
             ds.append({c.tag: (c.text or "").strip() for c in con_el})
+    if not ds and len(root_noi_dung) and all(len(c) == 0 for c in root_noi_dung):
+        # bảng 1 bản ghi (XML7 giấy ra viện, XML8 tóm tắt bệnh án...) – các trường nằm ngay dưới gốc
+        ds = [{c.tag: (c.text or "").strip() for c in root_noi_dung}]
     return ds
 
 

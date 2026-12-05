@@ -2,6 +2,7 @@
   python chay.py                          -> mở giao diện trên trình duyệt
   python chay.py <thư mục XML>            -> soát ngay, không cần giao diện
   python chay.py --hoc-mau <thư mục BHXH> -> học mẫu cột từ file chuyên đề BHXH gửi
+  python chay.py --nap-nhan-vien <file .xlsx> -> nạp danh mục NVYT (FileNhanVienYTe) để hiện tên bác sĩ
   python chay.py --kiem-tra               -> kiểm tra file danhmuc/chuyen_de.xlsx
   python chay.py --nap-tt22 <file .xlsx>  -> nạp Phụ lục III TT 22/2023 (giá + ghi chú "chưa bao gồm")
   python chay.py --nap-bien-ban <file .docx> <nhãn, VD Q3/2026> -> nạp số tiền BHXH đã từ chối để so sánh
@@ -19,6 +20,9 @@ if __name__ == "__main__":
     elif a and a[0] == "--nap-bien-ban":
         from canhbao import cauhinh, soat
         print(f"Đã nạp {cauhinh.nap_bien_ban(a[1], a[2], soat.THU_MUC_DM)} chuyên đề của {a[2]} vào danhmuc/bhxh_ky_truoc.json")
+    elif a and a[0] == "--nap-nhan-vien":
+        from canhbao import cauhinh, soat
+        print(f"Đã nạp {cauhinh.nap_nhan_vien(a[1], soat.THU_MUC_DM)} nhân viên vào danhmuc/nhan_vien.xlsx")
     elif a and a[0] == "--kiem-tra":
         from canhbao import soat
         ds, loi = soat.kiem_tra_chuyen_de()

@@ -63,6 +63,9 @@ def doc_danh_muc(thu_muc_dm):
     if os.path.exists(p):
         with open(p, encoding="utf-8") as f:
             dm["gia_tt22"] = json.load(f).get("pl3", {})
+    nv = doc_nhan_vien(thu_muc_dm)
+    if nv:
+        dm["nhan_vien"] = nv
     return dm
 
 
@@ -124,3 +127,39 @@ def nap_bien_ban(duong_dan_docx, nhan, thu_muc_dm):
 def doc_ky_truoc(thu_muc_dm):
     p = os.path.join(thu_muc_dm, "bhxh_ky_truoc.json")
     return json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}
+
+
+COT_NV = ["MACCHN", "HO_TEN", "TEN_KHOA", "CHUCDANH_NN", "PHAMVI_CM", "PHAMVI_CMBS", "TU_NGAY", "DEN_NGAY"]
+
+
+def nap_nhan_vien(duong_dan_xlsx, thu_muc_dm):
+    """Nạp FileNhanVienYTe (danh mục NVYT gửi BHXH) -> danhmuc/nhan_vien.xlsx.
+    Chỉ giữ cột cần dùng (mã CCHN, họ tên, khoa, chức danh, phạm vi chuyên môn), bỏ CCCD, ngày sinh, mã BHXH."""
+    ds = _doc_bang(duong_dan_xlsx)
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "NhanVien"
+    ws.append(COT_NV)
+    n = 0
+    for r in ds:
+        ma_ = str(r.get("MACCHN") or r.get("MÃ BÁC SĨ") or "").strip()
+        if not ma_:
+            continue
+        ws.append([ma_, r.get("HO_TEN") or r.get("HỌ TÊN BÁC SĨ")] + [r.get(c) for c in COT_NV[2:]])
+        n += 1
+    wb.save(os.path.join(thu_muc_dm, "nhan_vien.xlsx"))
+    return n
+
+
+def doc_nhan_vien(thu_muc_dm):
+    """{mã CCHN: (họ tên, khoa)} từ danhmuc/nhan_vien.xlsx (chấp nhận cả mẫu 'Mã bác sĩ' / 'Họ tên bác sĩ')."""
+    p = os.path.join(thu_muc_dm, "nhan_vien.xlsx")
+    if not os.path.exists(p):
+        return {}
+    nv = {}
+    for r in _doc_bang(p):
+        ma_ = str(r.get("MACCHN") or r.get("MÃ BÁC SĨ") or r.get("MA_BAC_SI") or "").strip()
+        ten_ = r.get("HO_TEN") or r.get("HỌ TÊN BÁC SĨ")
+        if ma_ and ten_:
+            nv.setdefault(ma_, (str(ten_).strip(), str(r.get("TEN_KHOA") or "").strip()))
+    return nv

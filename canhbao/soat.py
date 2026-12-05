@@ -62,6 +62,8 @@ def soat(nguon, bao=print):
         "Chuyên đề đang bật / tổng": f"{len(bat)} / {len(ds_cd)}",
         "Lỗi khai báo chuyên đề": " | ".join(loi_cd) or "không",
         "Danh mục chưa có (luật liên quan bị bỏ qua/tính thiếu tiền)": ", ".join(thieu) or "đủ",
+        "Danh mục NVYT (tên bác sĩ)": f"{len(ctx.dm.get('nhan_vien', {}))} người" if ctx.dm.get("nhan_vien")
+        else "chưa có danhmuc/nhan_vien.xlsx – chỉ hiện mã CCHN (nạp bằng: chay.py --nap-nhan-vien <FileNhanVienYTe.xlsx>)",
         "Mẫu cột BHXH": f"{len(mau.get('mau', {}))} chuyên đề" if mau.get("mau") else "chưa học – dùng cột chuẩn",
         "Lưu ý": "Số tiền là ước tính theo cách BHXH đã trừ các quý trước; kết luận cuối cùng thuộc về giám định viên.",
     }
@@ -72,11 +74,19 @@ def soat(nguon, bao=print):
     ten_so = "00_TONG_HOP_CHUYEN_DE" + (f"_{min(ra)[6:8]}{min(ra)[4:6]}-{max(ra)[6:8]}{max(ra)[4:6]}{max(ra)[:4]}" if ra else "")
     p_xlsx = os.path.join(thu_muc_lan, ten_so + ".xlsx")
     bao("Đang ghi file tổng hợp các chuyên đề ...")
+    nv = {}
+    try:  # tên BS ký giấy ra viện (XML7) làm dự phòng; danh mục NVYT (danhmuc/nhan_vien.xlsx) ưu tiên
+        for m_, t_ in con.execute("SELECT MA_BS, TEN_BS FROM XML7 WHERE MA_BS<>'' AND TEN_BS<>''"):
+            for a_, b_ in zip(m_.split(";"), t_.split(";")):
+                nv[a_.strip()] = (b_.strip(), "")
+    except Exception:
+        pass
+    nv.update(ctx.dm.get("nhan_vien", {}))
     ten_khoa = {k: v for k, v in ctx.cau_hinh.get("ten_khoa_bo_sung", {}).items() if not k.startswith("_")}
     ten_khoa.update(mau.get("khoa") or {})
     sotonghop.xuat(kq, thong_tin, p_xlsx, ten_khoa=ten_khoa, dv=ctx.dv,
                    chua_chay=chuyende.doc_chua_chay(FILE_CD, THU_MUC_DM), ky_truoc=cauhinh.doc_ky_truoc(THU_MUC_DM),
-                   ds_cd=ds_cd)
+                   ds_cd=ds_cd, nhan_vien=nv)
     def than_html(tien_to):
         return baocao.html_tong_hop(kq, thong_tin, link_excel=tien_to + os.path.basename(p_xlsx),
                                     lien_ket={m: tien_to + os.path.basename(p) for m, p in files.items()},

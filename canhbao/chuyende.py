@@ -6,10 +6,11 @@ import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from . import kieuluat, luat
+from . import giaithich, kieuluat, luat
 
 COT = ["BAT", "MA_CD", "TEN_CD", "NHOM", "KIEU", "DOI_TUONG", "MA_A", "MA_B", "PHAM_VI", "NGUONG",
-       "DON_VI_NGUONG", "MA_BENH", "CACH_TRU", "GIA_THAY_THE", "LY_DO", "CAN_CU", "TEN_FILE", "GHI_CHU", "DANH_DAU"]
+       "DON_VI_NGUONG", "MA_BENH", "CACH_TRU", "GIA_THAY_THE", "LY_DO", "CAN_CU", "TEN_FILE", "GHI_CHU", "DANH_DAU",
+       "GIAI_THICH", "PHAN_BI_TRU", "VIEC_CAN_LAM"]
 
 GIAI_THICH = {
     "BAT": "Có = chạy; Không = tạm tắt",
@@ -31,6 +32,9 @@ GIAI_THICH = {
     "TEN_FILE": "Tên file kết quả (để trống = theo mẫu BHXH)",
     "GHI_CHU": "Ghi chú nội bộ",
     "DANH_DAU": "Nhãn in ra cột Danh_dau (khi 1 chuyên đề có nhiều dòng, VD marker: bieumo, vu...)",
+    "GIAI_THICH": "Lời thường cho BS, ĐD: BHXH kiểm tra gì (in ở đầu sheet chuyên đề)",
+    "PHAN_BI_TRU": "Lời thường: bị trừ phần nào (cả dòng / phần chênh / phần vượt...)",
+    "VIEC_CAN_LAM": "Lời thường: khoa cần làm gì, giải trình thế nào",
 }
 
 CQ_THUOC = "ten:omnipaque|xenetix|ultravist|iopami|iohexol|iopromid|iobitridol|iodixanol|visipaque|telebrix"
@@ -156,7 +160,8 @@ def tao_file(duong_dan):
     ws.append([GIAI_THICH[c] for c in COT])
     for r in MAC_DINH:
         bat, ma, ten, nhom, kieu, dt, a, b, pv, ng, dvng, benh, ct, gia, lydo, cc, gc = r
-        ws.append([bat, ma, ten, nhom, kieu, dt, a, b, pv, ng, dvng, benh, ct, gia, lydo, cc, "", gc])
+        ws.append([bat, ma, ten, nhom, kieu, dt, a, b, pv, ng, dvng, benh, ct, gia, lydo, cc, "", gc, ""]
+                  + list(giaithich.lay(ma)))
     for c in ws[1]:
         c.font = Font(bold=True, color="FFFFFF")
         c.fill = PatternFill("solid", fgColor="1F4E78")
@@ -274,7 +279,8 @@ def chay(ctx, ds_cd):
             continue
         L = dac_thu.get(cd["MA_CD"], {})
         meta = dict(ma=cd["MA_CD"], ten=cd.get("TEN_CD") or L.get("ten", ""), nhom=cd.get("NHOM") or L.get("nhom", "Cần xem"),
-                    can_cu=cd.get("CAN_CU") or L.get("can_cu", ""), ly_do=cd.get("LY_DO") or "", ten_file=cd.get("TEN_FILE"))
+                    can_cu=cd.get("CAN_CU") or L.get("can_cu", ""), ly_do=cd.get("LY_DO") or "", ten_file=cd.get("TEN_FILE"),
+                    giai_thich=giaithich.lay(cd["MA_CD"], cd))
         if cd["_LOI"]:
             _gop(kq, cd["MA_CD"], meta, [], cd["_LOI"])
             continue

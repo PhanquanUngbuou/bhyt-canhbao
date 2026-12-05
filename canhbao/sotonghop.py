@@ -11,6 +11,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.hyperlink import Hyperlink
 
+from . import giaithich
 from .luat import ma, so, ten, tg
 
 XANH_DAM = "1F4E78"
@@ -89,7 +90,26 @@ def _pttt_dot(dv, lk):
 
 
 # ------------------------------------------------------------------ cột sheet chuyên đề
-def _cot(ten_khoa, dv):
+def _ten_nv(nv, ma_):
+    if not ma_:
+        return None
+    return "; ".join((nv.get(x.strip()) or ("?",))[0] for x in str(ma_).split(";") if x.strip()) or None
+
+
+def _tien_tru(c, nhom):
+    r = c["dong"] or {}
+    tt = so(r.get("THANH_TIEN_BH") or r.get("THANH_TIEN_BV")) if r else 0
+    g = c["giam_tru"] or 0
+    if not g:
+        return "Chỉ nhắc, không tính tiền" if nhom == "Nhắc" else "Chưa tính được tiền (xem đầu sheet)"
+    f = lambda x: f"{x:,.0f}".replace(",", ".")
+    if tt and g >= tt * 0.99:
+        return f"Trừ toàn bộ dòng: {f(g)} đ"
+    return f"Trừ một phần: {f(g)} đ / {f(tt)} đ" if tt else f"Trừ {f(g)} đ"
+
+
+def _cot(ten_khoa, dv, nv=None, nhom=""):
+    nv = nv or {}
     """(nhóm cột, tiêu đề, hàm(h, r, c), độ rộng, định dạng)."""
     def r_(k):
         return lambda h, r, c: r.get(k) or None
@@ -120,7 +140,8 @@ def _cot(ten_khoa, dv):
         ("hs", "Khoa ra viện", lambda h, r, c: _khoa(ten_khoa, h.get("MA_KHOA")), 18, None),
         ("hs", "Mã LK (đợt điều trị)", h_("MA_LK"), 16, None),
         ("cp", "Ngày y lệnh", lambda h, r, c: _t(r.get("NGAY_YL")), 15, NGAY),
-        ("cp", "Ngày thực hiện / kết quả", lambda h, r, c: _t(r.get("NGAY_TH_YL") or r.get("NGAY_KQ")), 15, NGAY),
+        ("cp", "Tên BS chỉ định", lambda h, r, c: _ten_nv(nv, r.get("MA_BAC_SI")), 20, None),
+        ("cp", "Mã BS chỉ định", r_("MA_BAC_SI"), 16, None),
         ("cp", "Nhóm chi phí", lambda h, r, c: NHOM_CP.get(str(r.get("MA_NHOM")), r.get("MA_NHOM")) if r else None, 15, None),
         ("cp", "Mã chi phí", lambda h, r, c: ma(r) or None if r else None, 15, None),
         ("cp", "Tên dịch vụ / thuốc / vật tư", lambda h, r, c: ten(r) or None if r else None, 38, None),
@@ -130,10 +151,12 @@ def _cot(ten_khoa, dv):
         ("cp", "Thành tiền BH", n_(r_("THANH_TIEN_BH")), 12, TIEN),
         ("cp", "Quỹ BHYT trả (dòng này)", n_(r_("T_BHTT")), 12, TIEN),
         ("cp", "Mức hưởng (%)", n_(r_("MUC_HUONG")), 7, "0"),
-        ("cp", "BS chỉ định (mã)", r_("MA_BAC_SI"), 12, None),
-        ("cp", "Người thực hiện (mã)", r_("NGUOI_THUC_HIEN"), 12, None),
+        ("cp", "Ngày thực hiện / kết quả", lambda h, r, c: _t(r.get("NGAY_TH_YL") or r.get("NGAY_KQ")), 15, NGAY),
+        ("cp", "Tên người thực hiện", lambda h, r, c: _ten_nv(nv, r.get("NGUOI_THUC_HIEN")), 20, None),
+        ("cp", "Mã người thực hiện", r_("NGUOI_THUC_HIEN"), 16, None),
         ("cp", "Mã máy", r_("MA_MAY"), 12, None),
-        ("cb", "Vì sao bị cảnh báo", lambda h, r, c: c["ghi_chu"] or None, 50, None),
+        ("cb", "Vì sao dòng này bị cảnh báo", lambda h, r, c: c["ghi_chu"] or None, 50, None),
+        ("cb", "Bị trừ bao nhiêu", lambda h, r, c: _tien_tru(c, nhom), 22, None),
         ("cb", "Hướng giải trình", lambda h, r, c: c["them"].get("Danh_dau") or None, 22, None),
         ("cb", "Ước trừ (tổng chi)", lambda h, r, c: c["giam_tru"] or 0, 12, TIEN),
         ("cb", "Ước trừ BHTT", lambda h, r, c: c["giam_tru_bh"] or 0, 12, TIEN),
@@ -147,9 +170,11 @@ TEN_NHOM_COT = {"hs": "NGƯỜI BỆNH VÀ ĐỢT ĐIỀU TRỊ", "cp": "CHI PH�
                 "kh": "KHOA ĐIỀN"}
 
 
-def _sheet_chuyen_de(wb, ten_s, t, ds, meta, ky_truoc, ten_khoa, dv, chu_thich):
+def _sheet_chuyen_de(wb, ten_s, t, ds, meta, ky_truoc, ten_khoa, dv, chu_thich, nv=None):
     ws = wb.create_sheet(ten_s)
-    cot = _cot(ten_khoa, dv)
+    cot = _cot(ten_khoa, dv, nv, meta["nhom"])
+    kiem, phan, viec = meta.get("giai_thich") or giaithich.lay(t["ma"])
+    gn = giaithich.NHOM.get(meta["nhom"], {})
     them = []
     for c in ds:
         for k in c["them"]:
@@ -161,25 +186,31 @@ def _sheet_chuyen_de(wb, ten_s, t, ds, meta, ky_truoc, ten_khoa, dv, chu_thich):
 
     _link(ws.cell(row=1, column=1), "Tổng hợp", "← Về sheet Tổng hợp")
     dong_dau = [
-        (f"{t['ma']} – {meta['ten']}", Font(bold=True, size=14, color=XANH_DAM), 22),
-        (f"Nhóm: {meta['nhom']}. {CACH_XU_LY.get(meta['nhom'], '')}", Font(bold=True, color="000000"), 30),
-        ("Vì sao BHXH trừ: " + (meta.get("ly_do") or meta["ten"]), Font(), 30),
-        ("Căn cứ: " + (meta.get("can_cu") or ""), Font(italic=True, color="404040"), 30),
-        (f"Kết quả lần soát này: {t['so_ho_so']:,} hồ sơ, {t['so_dong']:,} dòng chi phí; ước trừ {t['giam_tru']:,.0f} đ, "
-         f"trong đó quỹ BHYT {t['giam_tru_bh']:,.0f} đ." + _chuoi_ky_truoc(ky_truoc, t["ma"])
-         + (f" Lưu ý: {chu_thich}" if chu_thich else ""), Font(bold=True, color="C00000"), 30),
-        ("Cách làm: lọc cột 'Khoa chỉ định' để lấy ca của khoa mình. Đọc cột 'Vì sao bị cảnh báo' và 'Hướng giải trình' "
-         "(nếu có), đối chiếu bệnh án rồi điền 4 cột vàng ở cuối. Mỗi đợt điều trị một màu nền, đổi màu là sang đợt khác.",
-         Font(italic=True, color="404040"), 30),
+        (f"{t['ma']} – {meta['ten']}", Font(bold=True, size=14, color=XANH_DAM), 22, None),
+        ("BHXH KIỂM TRA GÌ:  " + (kiem or meta.get("ly_do") or meta["ten"]), Font(bold=True, size=11), 34, "DDEBF7"),
+        ("BỊ TRỪ PHẦN NÀO:  " + (phan or "Xem cột 'Bị trừ bao nhiêu'"), Font(bold=True, size=11, color="C00000"), 22, "FCE4D6"),
+        ("KHOA CẦN LÀM GÌ:  " + (viec or CACH_XU_LY.get(meta["nhom"], "")), Font(bold=True, size=11, color="375623"), 34, "E2EFDA"),
+        (f"NHÓM {meta['nhom'].upper()}: {gn.get('y_nghia', '')} (Xem sheet 'Giải thích'.)", Font(color="000000"), 30,
+         gn.get("mau")),
+        ("Căn cứ: " + (meta.get("can_cu") or ""), Font(italic=True, color="404040"), 18, None),
+        (f"Kết quả lần soát này: {_vnd(t['so_ho_so'])} hồ sơ, {_vnd(t['so_dong'])} dòng chi phí; ước trừ {_vnd(t['giam_tru'])} đ, "
+         f"trong đó quỹ BHYT {_vnd(t['giam_tru_bh'])} đ." + _chuoi_ky_truoc(ky_truoc, t["ma"])
+         + (f" Lưu ý: {chu_thich}" if chu_thich else ""), Font(bold=True, color="C00000"), 30, None),
+        ("Cách đọc bảng: lọc cột 'Khoa chỉ định' hoặc 'Tên BS chỉ định' để lấy ca của mình. Mỗi dòng là 1 chi phí bị cảnh báo; "
+         "đọc cột 'Vì sao dòng này bị cảnh báo', 'Bị trừ bao nhiêu', 'Hướng giải trình' (nếu có), đối chiếu bệnh án rồi điền 4 cột "
+         "vàng ở cuối. Mỗi đợt điều trị một màu nền, đổi màu là sang đợt khác.", Font(italic=True, color="404040"), 30, None),
     ]
-    for i, (v, f, cao) in enumerate(dong_dau, 2):
+    for i, (v, f, cao, nen) in enumerate(dong_dau, 2):
         ws.merge_cells(f"A{i}:{ket}{i}")
         c = ws.cell(row=i, column=1, value=v)
         c.font = f
         c.alignment = Alignment(wrap_text=True, vertical="top")
+        if nen:
+            c.fill = PatternFill("solid", fgColor=nen)
         ws.row_dimensions[i].height = cao
+    _link(ws.cell(row=1, column=4), "Giải thích", "Giải thích các nhóm, các cột →")
 
-    R_NHOM, R_TD = 9, 10
+    R_NHOM, R_TD = 11, 12
     nhom_cot = [("hs", None)] + [(g, None) for g, *_ in cot] + [("kh", None)] * len(COT_KHOA_DIEN)
     tieu_de = ["STT"] + [x[1] for x in cot] + [x[0] for x in COT_KHOA_DIEN]
     for i, v in enumerate(tieu_de, 1):
@@ -276,13 +307,17 @@ def _gt(v):
     return v
 
 
+def _vnd(x):
+    return f"{x or 0:,.0f}".replace(",", ".")
+
+
 def _chuoi_ky_truoc(ky_truoc, ma_cd):
-    p = [f"{k}: {v[ma_cd][2]:,.0f} đ" for k, v in ky_truoc.items() if ma_cd in v]
+    p = [f"{k}: {_vnd(v[ma_cd][2])} đ" for k, v in ky_truoc.items() if ma_cd in v]
     return (" BHXH đã từ chối BHTT – " + "; ".join(p) + ".") if p else ""
 
 
 # ------------------------------------------------------------------ sheet tổng hợp
-def xuat(kq, thong_tin, duong_dan, ten_khoa=None, dv=None, chua_chay=(), ky_truoc=None, ds_cd=()):
+def xuat(kq, thong_tin, duong_dan, ten_khoa=None, dv=None, chua_chay=(), ky_truoc=None, ds_cd=(), nhan_vien=None):
     ten_khoa = ten_khoa or {}
     ky_truoc = ky_truoc or {}
     nhan_ky = list(ky_truoc)[-2:]
@@ -297,7 +332,7 @@ def xuat(kq, thong_tin, duong_dan, ten_khoa=None, dv=None, chua_chay=(), ky_truo
     ws = wb.active
     ws.title = "Tổng hợp"
     ws.sheet_properties.tabColor = XANH_DAM
-    da_dung = {"tổng hợp", "theo khoa"}
+    da_dung = {"tổng hợp", "theo khoa", "giải thích"}
     sheet_cd = {t["ma"]: ten_sheet(t["ma"], da_dung) for t in co if t["so_dong"]}  # chỉ chuyên đề có phát hiện
 
     # chi tiết theo chuyên đề trước (để biết sheet nào có)
@@ -308,7 +343,7 @@ def xuat(kq, thong_tin, duong_dan, ten_khoa=None, dv=None, chua_chay=(), ky_truo
         meta, ds, _ = kq[t["ma"]]
         d = cc.get(t["ma"])
         chu = f"{d['TRANG_THAI']} – {d['THIEU_THONG_TIN']}" if d else ""
-        _sheet_chuyen_de(wb, sheet_cd[t["ma"]], t, ds, meta, ky_truoc, ten_khoa, dv, chu)
+        _sheet_chuyen_de(wb, sheet_cd[t["ma"]], t, ds, meta, ky_truoc, ten_khoa, dv, chu, nhan_vien)
         for c in ds:
             h, r = c["hs"] or {}, c["dong"] or {}
             k = _khoa(ten_khoa, r.get("MA_KHOA") or h.get("MA_KHOA")) or "?"
@@ -352,7 +387,7 @@ def xuat(kq, thong_tin, duong_dan, ten_khoa=None, dv=None, chua_chay=(), ky_truo
 
     r = 7
     huong_dan = [
-        "CÁCH ĐỌC: bấm vào MÃ CHUYÊN ĐỀ (chữ xanh gạch chân) để mở sheet chi tiết. Mỗi sheet có nút '← Về sheet Tổng hợp' ở ô A1. "
+        "CÁCH ĐỌC: đọc sheet 'Giải thích' trước (ý nghĩa các nhóm, các cột, cách điền). Bấm vào MÃ CHUYÊN ĐỀ (chữ xanh gạch chân) để mở sheet chi tiết. Mỗi sheet có nút '← Về sheet Tổng hợp' ở ô A1. "
         "Chuyên đề chữ xám là đã chạy nhưng không phát hiện trường hợp nào nên không có sheet riêng.",
         "Tự động (đỏ) = sai thống kê, khai báo, sửa dữ liệu trước khi gửi.   Cần xem (vàng) = khoa đối chiếu bệnh án, "
         "giải trình nếu có chỉ định.   Nhắc (xanh) = kiểm tra giấy tờ, không cộng vào tổng tiền.",
@@ -481,11 +516,13 @@ def xuat(kq, thong_tin, duong_dan, ten_khoa=None, dv=None, chua_chay=(), ky_truo
         ws.cell(row=r, column=3, value=str(v)).alignment = Alignment(wrap_text=True)
     r += 1
     _link(ws.cell(row=r, column=2), "Theo khoa", "→ Xem sheet Theo khoa")
+    _link(ws.cell(row=r, column=3), "Giải thích", "→ Xem sheet Giải thích")
+    _sheet_giai_thich(wb, th, kq, sheet_cd)
     ws.freeze_panes = "A4"
     ws.sheet_view.showGridLines = False
 
     # ---- sheet Theo khoa (đặt ngay sau Tổng hợp)
-    wk = wb.create_sheet("Theo khoa", 1)
+    wk = wb.create_sheet("Theo khoa", 2)
     wk.sheet_properties.tabColor = XANH_DAM
     _link(wk.cell(row=1, column=1), "Tổng hợp", "← Về sheet Tổng hợp")
     wk.cell(row=2, column=1, value="Số cảnh báo theo khoa chỉ định (ước trừ BHTT không gồm nhóm Nhắc). "
@@ -503,3 +540,144 @@ def xuat(kq, thong_tin, duong_dan, ten_khoa=None, dv=None, chua_chay=(), ky_truo
     wb.active = 0
     wb.save(duong_dan)
     return duong_dan
+
+
+# ------------------------------------------------------------------ sheet giải thích
+MO_TA_COT = [
+    ("NGƯỜI BỆNH VÀ ĐỢT ĐIỀU TRỊ", "hs", [
+        ("Khoa chỉ định", "Khoa ra y lệnh chi phí bị cảnh báo. Lọc cột này để lấy ca của khoa mình."),
+        ("Họ tên, năm sinh, giới, mã BN, mã thẻ", "Để tìm bệnh án."),
+        ("Loại KCB", "Khám bệnh / Ngoại trú / Nội trú / Nội trú ban ngày."),
+        ("Ngày vào, ngày ra, số ngày ĐT", "Thời gian của đợt điều trị (theo XML gửi BHXH)."),
+        ("Mã bệnh chính, mã bệnh kèm, chẩn đoán ra viện", "BHXH dựa vào đây để xét chỉ định. Thiếu mã bệnh là lý do bị trừ hay gặp nhất."),
+        ("Mã LK (đợt điều trị)", "Mã liên kết của hồ sơ trên HIS và cổng giám định."),
+    ]),
+    ("CHI PHÍ BỊ CẢNH BÁO", "cp", [
+        ("Ngày y lệnh", "Thời điểm ra y lệnh."),
+        ("Tên BS chỉ định, Mã BS chỉ định", "Bác sĩ ra y lệnh (mã là số chứng chỉ hành nghề, tên tra từ danh mục NVYT gửi BHXH)."),
+        ("Nhóm chi phí, mã, tên dịch vụ/thuốc/vật tư", "Chi phí bị cảnh báo."),
+        ("Số lượng, đơn giá BH, thành tiền BH", "Số tiền BV đề nghị thanh toán cho dòng này."),
+        ("Quỹ BHYT trả, mức hưởng", "Phần quỹ BHYT trả cho dòng này theo mức hưởng của thẻ."),
+        ("Ngày thực hiện, tên/mã người thực hiện, mã máy", "Ai làm, làm lúc nào, trên máy nào."),
+    ]),
+    ("CẢNH BÁO CỦA PHẦN MỀM", "cb", [
+        ("Vì sao dòng này bị cảnh báo", "Lý do cụ thể của từng dòng (VD: mã bệnh không phù hợp, lần trước cách bao nhiêu ngày, trùng với dịch vụ nào)."),
+        ("Bị trừ bao nhiêu", "Trừ toàn bộ dòng, hay trừ một phần (phần chênh lệch giá, phần số lượng vượt), hay chỉ nhắc."),
+        ("Hướng giải trình", "Gợi ý của phần mềm (VD 'Giải trình: có phẫu thuật', 'Khó giải trình'). Chỉ có ở một số chuyên đề."),
+        ("Ước trừ (tổng chi), Ước trừ BHTT", "Số tiền có nguy cơ bị trừ: tổng chi và phần quỹ BHYT."),
+        ("PTTT trong đợt", "Các phẫu thuật, thủ thuật trong đợt (ngày + tên), giúp giải trình các chỉ định trước mổ."),
+    ]),
+    ("KHOA ĐIỀN (4 cột vàng)", "kh", [
+        ("Khoa xác nhận", "Chọn: 'Đúng (bị trừ là đúng)' hoặc 'Sai (có căn cứ giải trình)'."),
+        ("Cách xử lý", "Chọn: Sửa trên HIS / Giải trình / Bổ sung hồ sơ / Đồng ý trừ."),
+        ("Nội dung giải trình / ghi chú của khoa", "Viết ngắn lý do chuyên môn, trang bệnh án/phiếu kèm theo."),
+        ("Người giải trình", "Họ tên người điền."),
+    ]),
+]
+
+
+def _sheet_giai_thich(wb, th, kq, sheet_cd):
+    ws = wb.create_sheet("Giải thích", 1)
+    ws.sheet_properties.tabColor = "70AD47"
+    ws.sheet_view.showGridLines = False
+    for j, w in enumerate((4, 22, 40, 40, 30, 50, 50), 1):
+        ws.column_dimensions[get_column_letter(j)].width = w
+    _link(ws.cell(row=1, column=1), "Tổng hợp", "← Về sheet Tổng hợp")
+    r = 2
+
+    def tieu(text, mau=XANH_DAM):
+        nonlocal r
+        r += 1
+        ws.cell(row=r, column=1, value=text).font = Font(bold=True, size=13, color=mau)
+        r += 1
+
+    def doan(text, dam=False, nghieng=False):
+        nonlocal r
+        ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=7)
+        c = ws.cell(row=r, column=2, value=text)
+        c.font = Font(bold=dam, italic=nghieng)
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.row_dimensions[r].height = 15 * max(1, len(text) // 150 + 1)
+        r += 1
+
+    ws.cell(row=r, column=1, value="GIẢI THÍCH CÁCH ĐỌC FILE CẢNH BÁO NGUY CƠ XUẤT TOÁN BHYT").font = \
+        Font(bold=True, size=16, color=XANH_DAM)
+    r += 1
+    tieu("1. File này là gì")
+    doan("Hằng quý BHXH Hà Nội lọc dữ liệu điện tử (XML) của BV theo các 'chuyên đề' và từ chối thanh toán những chi phí không đúng quy định "
+         "('xuất toán'). Phần mềm này chạy lại các chuyên đề đó trên XML của BV TRƯỚC KHI gửi, để khoa sửa hoặc chuẩn bị giải trình sớm.")
+    doan("Mỗi chuyên đề có phát hiện là một sheet. Mỗi dòng trong sheet là một chi phí (một lần xét nghiệm, một lọ thuốc, một ngày giường...) "
+         "có nguy cơ bị BHXH trừ tiền.")
+
+    tieu("2. Ba nhóm cảnh báo")
+    for j, v in enumerate(("Nhóm", "Nghĩa là gì", "Ví dụ", "Ai xem", "Cần làm gì"), 2):
+        c = ws.cell(row=r, column=j, value=v)
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor=XANH_DAM)
+        c.border = VIEN
+    for nhom, g in giaithich.NHOM.items():
+        r += 1
+        for j, v in enumerate((nhom, g["y_nghia"], g["vi_du"], g["ai_lam"], g["lam_gi"]), 2):
+            c = ws.cell(row=r, column=j, value=v)
+            c.alignment = Alignment(wrap_text=True, vertical="top")
+            c.border = VIEN
+        ws.cell(row=r, column=2).fill = PatternFill("solid", fgColor=g["mau"])
+        ws.cell(row=r, column=2).font = Font(bold=True)
+        ws.row_dimensions[r].height = 80
+    r += 1
+
+    tieu("3. Tiền bị trừ được tính thế nào")
+    for s_ in ("• Ước trừ (tổng chi): số tiền BHXH có thể không thanh toán cho BV ở dòng chi phí đó.",
+               "• Ước trừ BHTT: phần quỹ BHYT lẽ ra trả trong số đó (= tổng chi × mức hưởng của thẻ). Đây là số BHXH ghi trong biên bản.",
+               "• Có 4 cách trừ, ghi ở cột 'Bị trừ bao nhiêu': (1) trừ toàn bộ dòng; (2) trừ phần chênh lệch giá – BHXH chỉ trả theo giá thấp hơn; "
+               "(3) trừ phần số lượng vượt – VD làm 3 lần/ngày, chỉ trả 1 lần; (4) chỉ nhắc, không tính tiền.",
+               "• Số tiền là ƯỚC TÍNH theo cách BHXH đã trừ ở các quý trước. Kết luận cuối cùng thuộc về giám định viên."):
+        doan(s_)
+
+    tieu("4. Các cột trong sheet chuyên đề")
+    for ten_nhom, g, ds in MO_TA_COT:
+        ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=7)
+        c = ws.cell(row=r, column=2, value=ten_nhom)
+        c.font = Font(bold=True, color="FFFFFF" if g != "kh" else "000000")
+        c.fill = PatternFill("solid", fgColor=DAM[g] if g != "kh" else "FFD966")
+        r += 1
+        for ten_c, y in ds:
+            ws.cell(row=r, column=2, value=ten_c).font = Font(bold=True)
+            ws.cell(row=r, column=2).alignment = Alignment(wrap_text=True, vertical="top")
+            ws.merge_cells(start_row=r, start_column=3, end_row=r, end_column=7)
+            ws.cell(row=r, column=3, value=y).alignment = Alignment(wrap_text=True, vertical="top")
+            for j in (2, 3):
+                ws.cell(row=r, column=j).fill = PatternFill("solid", fgColor=NEN[g])
+            r += 1
+
+    tieu("5. Khoa làm gì với file này")
+    for s_ in ("1) Mở sheet Tổng hợp, bấm vào mã chuyên đề. Lọc cột 'Khoa chỉ định' (hoặc 'Tên BS chỉ định') lấy các dòng của khoa mình.",
+               "2) Đọc 3 dòng màu ở đầu sheet: BHXH kiểm tra gì – bị trừ phần nào – khoa cần làm gì.",
+               "3) Với từng dòng: đọc cột 'Vì sao dòng này bị cảnh báo', mở bệnh án đối chiếu.",
+               "4) Điền 4 cột vàng. Sai dữ liệu (nhầm mã, nhầm số lượng, thiếu mã bệnh) thì báo bộ phận nhập liệu sửa trên HIS ngay, "
+               "trước khi BV gửi hồ sơ lên cổng giám định.",
+               "5) Gửi lại file cho phòng KHTH."):
+        doan(s_)
+
+    tieu("6. Từng chuyên đề nói dễ hiểu")
+    doan("Bấm mã chuyên đề (chữ xanh) để mở sheet chi tiết. Mã chữ đen là chuyên đề không phát hiện trường hợp nào ở lần soát này.",
+         nghieng=True)
+    for j, v in enumerate(("Mã chuyên đề", "Tên", "BHXH kiểm tra gì", "Nhóm", "Bị trừ phần nào", "Khoa cần làm gì"), 2):
+        c = ws.cell(row=r, column=j, value=v)
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor=XANH_DAM)
+        c.border = VIEN
+    for t in th:
+        meta = kq[t["ma"]][0]
+        kiem, phan, viec = meta.get("giai_thich") or giaithich.lay(t["ma"])
+        r += 1
+        vals = (t["ma"], meta["ten"], kiem, meta["nhom"], phan, viec)
+        for j, v in enumerate(vals, 2):
+            c = ws.cell(row=r, column=j, value=v)
+            c.alignment = Alignment(wrap_text=True, vertical="top")
+            c.border = VIEN
+        ws.cell(row=r, column=5).fill = PatternFill("solid", fgColor=MAU_NHOM.get(meta["nhom"], "FFFFFF"))
+        if t["ma"] in sheet_cd:
+            _link(ws.cell(row=r, column=2), sheet_cd[t["ma"]])
+        ws.row_dimensions[r].height = 15 * max(2, max(len(str(v or "")) for v in (kiem, phan, viec)) // 45 + 1)
+    return ws

@@ -20,3 +20,4 @@ __pycache__/
 
 # Số liệu biên bản giám định BHXH (nội bộ)
 danhmuc/bhxh_ky_truoc.json
+danhmuc/nhan_vien.xlsx

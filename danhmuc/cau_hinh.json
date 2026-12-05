@@ -16,5 +16,8 @@
     "xq_vai_nghieng": ["18.0101.0028"]
   },
   "pttt_khong_tinh_ty_le": "Truyền hóa chất|Truyền hoá chất|Hóa trị|Hoá trị|Thay băng|Gây mê khác|Hút đờm|Thông khí|Thở máy",
-  "zoledronic_khoang_cach_ngay": 21
+  "zoledronic_khoang_cach_ngay": 21,
+  "gio_hanh_chinh": ["0600", "1700"],
+  "gia_giuong_hscc": 558600,
+  "giuong_ngoai_toi_da_sau_pt": 10
 }

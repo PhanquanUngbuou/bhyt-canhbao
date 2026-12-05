@@ -3,6 +3,7 @@
   python chay.py <thư mục XML>            -> soát ngay, không cần giao diện
   python chay.py --hoc-mau <thư mục BHXH> -> học mẫu cột từ file chuyên đề BHXH gửi
   python chay.py --kiem-tra               -> kiểm tra file danhmuc/chuyen_de.xlsx
+  python chay.py --nap-tt22 <file .xlsx>  -> nạp Phụ lục III TT 22/2023 (giá + ghi chú "chưa bao gồm")
 """
 import sys
 
@@ -11,6 +12,9 @@ if __name__ == "__main__":
     if a and a[0] == "--hoc-mau":
         from canhbao import soat
         soat.hoc_mau(a[1])
+    elif a and a[0] == "--nap-tt22":
+        from canhbao import cauhinh, soat
+        print(f"Đã nạp {cauhinh.nap_tt22(a[1], soat.THU_MUC_DM)} dịch vụ vào danhmuc/gia_tt22.json")
     elif a and a[0] == "--kiem-tra":
         from canhbao import soat
         ds, loi = soat.kiem_tra_chuyen_de()

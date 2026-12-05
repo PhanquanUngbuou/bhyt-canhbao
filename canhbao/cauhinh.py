@@ -59,6 +59,10 @@ def doc_danh_muc(thu_muc_dm):
                 dm["gia_gay_te"][str(r["MA_DICH_VU"]).strip()] = float(r["DON_GIA_GAY_TE"])
             except (KeyError, TypeError, ValueError):
                 pass
+    p = os.path.join(thu_muc_dm, "gia_tt22.json")
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as f:
+            dm["gia_tt22"] = json.load(f).get("pl3", {})
     return dm
 
 
@@ -75,3 +79,21 @@ def tao_file_mau(thu_muc_dm):
             wb = openpyxl.Workbook()
             wb.active.append(cot)
             wb.save(p)
+
+
+def nap_tt22(duong_dan_xlsx, thu_muc_dm):
+    """Đọc Phụ lục III TT 22/2023/TT-BYT (bản .xlsx) -> danhmuc/gia_tt22.json.
+    Khoá = STT theo TT 37 (4 số cuối mã DVKT của BV, VD 18.0120.0028 -> 28)."""
+    wb = openpyxl.load_workbook(duong_dan_xlsx, read_only=True, data_only=True)
+    ws = wb["Phụ lục III"] if "Phụ lục III" in wb.sheetnames else wb.worksheets[2]
+    pl = {}
+    for r in ws.iter_rows(values_only=True):
+        try:
+            stt = int(r[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        pl[str(stt)] = [str(r[3] or "").strip(), r[4] if isinstance(r[4], (int, float)) else None,
+                        str(r[5] or "").strip()]
+    with open(os.path.join(thu_muc_dm, "gia_tt22.json"), "w", encoding="utf-8") as f:
+        json.dump({"_nguon": "Phụ lục III Thông tư 22/2023/TT-BYT", "pl3": pl}, f, ensure_ascii=False, indent=0)
+    return len(pl)

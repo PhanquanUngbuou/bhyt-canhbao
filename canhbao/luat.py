@@ -440,3 +440,135 @@ def khong_in_phim(ctx, cd=None):
             out.append(cb(h, r, gt, muc[1] if muc else "Chưa có mức trừ phim cho dịch vụ này",
                           them={"Giảm trư": round(gt), "Ghi chú": muc[1] if muc else ""}))
     return out
+
+
+# ---------------------------------------------------------------- bổ sung 12/2026
+def _stt_tt37(ma_dv):
+    """4 số cuối mã DVKT của BV = STT tương đương giá TT 37 / TT 22 (VD 18.0530.0058 -> '58')."""
+    m = re.match(r"^\d+\.\w+\.(\d{4})", ma_dv or "")
+    return str(int(m.group(1))) if m else None
+
+
+@luat("VT.SQ.0006_1", "VTYT thanh toán riêng nhưng đã bao gồm trong giá DVKT", "Cần xem",
+      "Phụ lục III TT 22/2023/TT-BYT (ghi chú 'chưa bao gồm'); TT 39/2018/TT-BYT")
+def vtyt_da_gom(ctx, cd=None):
+    """VTYT ghi kèm DVKT (trường MA_DICH_VU của dòng VTYT) mà giá DVKT đó trong Phụ lục III TT 22/2023 không có
+    ghi chú 'chưa bao gồm' -> VTYT đã nằm trong cơ cấu giá, không thanh toán riêng."""
+    pl = ctx.dm.get("gia_tt22")
+    if not pl:
+        return []
+    out = []
+    for lk, h in ctx.hs.items():
+        for r in ctx.dv[lk]:
+            if r.get("MA_NHOM") != "10" or not r.get("MA_DICH_VU"):
+                continue
+            g = pl.get(_stt_tt37(r["MA_DICH_VU"]) or "")
+            if g and "chưa bao gồm" not in (g[2] or "").lower():
+                out.append(cb(h, r, so(r.get("THANH_TIEN_BH")),
+                              f"DVKT {r['MA_DICH_VU']} ({g[0][:60]}) không có ghi chú 'chưa bao gồm' trong TT 22/2023",
+                              them={"Ten_DVKT_kem": g[0], "Ghi_chu_TT22": g[2] or "(không)"}))
+    return out
+
+
+@luat("TG.AG.0002", "Giường ngoại khoa trước phẫu thuật hoặc quá 10 ngày sau phẫu thuật", "Cần xem",
+      "Khoản 3, 14 Điều 4c TT 35/2016 (sửa bởi TT 39/2024/TT-BYT)")
+def giuong_ngoai_sai_gia(ctx, cd=None):
+    toi_da = int(ctx.cau_hinh.get("giuong_ngoai_toi_da_sau_pt", 10))
+    out = []
+    for lk, h in ctx.hs.items():
+        beds = sorted([r for r in ctx.dv[lk] if r.get("MA_NHOM") == "15" and co("Ngoại khoa", ten(r))],
+                      key=lambda r: r.get("NGAY_YL") or "")
+        if not beds:
+            continue
+        pt = sorted({ngay(r) for r in ctx.dv[lk] if r.get("MA_NHOM") == "8" and ngay(r)})
+        if not pt:
+            for r in beds:
+                out.append(cb(h, r, so(r.get("THANH_TIEN_BH")), "Giường ngoại khoa nhưng đợt điều trị không có phẫu thuật",
+                              them={"SL_TD_Saingay_Truoc PT": so(r.get("SO_LUONG"))}))
+            continue
+        dau, cuoi = pt[0], pt[-1]
+        dem = 0.0
+        for r in beds:
+            d = ngay(r)
+            sl = so(r.get("SO_LUONG"))
+            if d < dau:
+                out.append(cb(h, r, so(r.get("THANH_TIEN_BH")),
+                              f"Giường ngoại khoa ngày {d[6:8]}/{d[4:6]} trước phẫu thuật ({dau[6:8]}/{dau[4:6]}): áp giá giường nội khoa",
+                              them={"SL_TD_Saingay_Truoc PT": sl}))
+            elif d > cuoi:
+                dem += sl
+                if dem > toi_da + 0.01:
+                    vuot = min(sl, dem - toi_da)
+                    out.append(cb(h, r, so(r.get("THANH_TIEN_BH")) * vuot / sl if sl else 0,
+                                  f"Ngày giường ngoại khoa thứ {dem:g} sau phẫu thuật cuối ({cuoi[6:8]}/{cuoi[4:6]}), tối đa {toi_da}",
+                                  them={"SL_TD_Saingay_Sau PT_Tungay11d": vuot}))
+    return out
+
+
+@luat("TG.KH.0001", "Giường Hồi sức tích cực ngày không thở máy xâm nhập", "Cần xem",
+      "Khoản 5 Điều 4c TT 35/2016 (sửa bởi TT 39/2024); QĐ 01/2008/QĐ-BYT")
+def giuong_icu(ctx, cd=None):
+    gia_hscc = so(ctx.cau_hinh.get("gia_giuong_hscc", 558600))
+    out = []
+    for lk, h in ctx.hs.items():
+        nd = theo_ngay(ctx.dv[lk] + ctx.th[lk])
+        for r in ctx.dv[lk]:
+            if r.get("MA_NHOM") != "15" or not co("Hồi sức tích cực", ten(r)):
+                continue
+            cung = nd.get(ngay(r), [])
+            if any(co(r"Thông khí nhân tạo xâm nhập|thở máy xâm nhập", ten(x)) for x in cung):
+                continue
+            dg = so(r.get("DON_GIA_BH") or r.get("DON_GIA_BV"))
+            tl = so(r.get("TYLE_TT_DV") or 100) / 100
+            gt = max(0.0, dg - gia_hscc) * so(r.get("SO_LUONG")) * tl
+            vm = [ten(x) for x in cung if x.get("_BANG") == "xml2" and co("adrenalin|noradrenalin|dobutamin|dopamin", ten(x))]
+            out.append(cb(h, r, gt, "Không có thông khí nhân tạo xâm nhập trong ngày"
+                          + (f" (có vận mạch: {', '.join(sorted(set(vm)))[:60]})" if vm else "")
+                          + f": BHXH có thể áp giá giường Hồi sức cấp cứu {gia_hscc:,.0f}",
+                          them={"Don_gia_thamdinh": gia_hscc}))
+    return out
+
+
+@luat("DV.TK.0003", "Thở máy, thở oxy vượt quá thời gian điều trị", "Tự động",
+      "Quyết định phê duyệt giá (đơn vị tính theo giờ thực tế)")
+def tho_may_vuot(ctx, cd=None):
+    from .kieuluat import tien
+    out = []
+    for lk, h in ctx.hs.items():
+        vao, ra = tg(h.get("NGAY_VAO")), tg(h.get("NGAY_RA"))
+        if not vao or not ra or ra <= vao:
+            continue
+        rs = [r for r in ctx.dv[lk] + ctx.th[lk]
+              if co(r"Thông khí nhân tạo.*giờ|Thở Oxy", ten(r)) and co("giờ", ten(r) + (r.get("DON_VI_TINH") or ""))]
+        if not rs:
+            continue
+        gio = (ra - vao).total_seconds() / 3600
+        tong = sum(so(r.get("SO_LUONG")) for r in rs)
+        if tong <= gio + 0.01:
+            continue
+        vuot = tong - gio
+        for r in sorted(rs, key=lambda r: r.get("NGAY_YL") or "", reverse=True):
+            if vuot <= 0:
+                break
+            k = min(vuot, so(r.get("SO_LUONG")))
+            out.append(cb(h, r, tien(r, k),
+                          f"Tổng thở máy + oxy {tong:g} giờ > thời gian điều trị {gio:.1f} giờ; trừ {k:g} giờ",
+                          them={"So_luong_tru_DVT": round(k, 2), "So_luong_tru_Ngay": round(k / 24, 2)}))
+            vuot -= k
+    return out
+
+
+@luat("HD.DQ.0001", "KCB ngoại trú ngoài giờ hành chính", "Nhắc",
+      "Hợp đồng KCB BHYT 2026 (thời gian KCB đăng ký)")
+def ngoai_gio(ctx, cd=None):
+    bd, kt = ctx.cau_hinh.get("gio_hanh_chinh", ["0600", "1700"])
+    out = []
+    for lk, h in ctx.hs.items():
+        if h.get("MA_LOAI_KCB") not in ("01", "1", "02", "2"):
+            continue
+        hm = (h.get("NGAY_VAO") or "")[8:12]
+        if len(hm) == 4 and (hm < bd or hm >= kt):
+            out.append(cb(h, None, 0, f"Giờ vào {hm[:2]}:{hm[2:]} ngoài khung {bd[:2]}:{bd[2:]}–{kt[:2]}:{kt[2:]} đã đăng ký",
+                          gia_tri_lien_quan=so(h.get("T_TONGCHI_BH") or h.get("T_TONGCHI")),
+                          them={"Phan_loai_ngay_vao": "Ngoai_gio_DK_ngay_lam_viec", "GIO_VAO": f"{hm[:2]}:{hm[2:]}"}))
+    return out

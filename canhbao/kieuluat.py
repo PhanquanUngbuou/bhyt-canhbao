@@ -170,17 +170,21 @@ def kieu_phai_di_kem(ctx, cd):
 
 
 def kieu_vuot_so_luong(ctx, cd):
-    """Tổng số lượng của từng mã A trong phạm vi (ngày / đợt) vượt NGUONG -> trừ phần vượt."""
-    A = bien_dich(cd["MA_A"])
+    """Tổng số lượng của từng mã A trong phạm vi (ngày / đợt) vượt NGUONG -> trừ phần vượt.
+    Có MA_B: chỉ xét những ngày (hoặc đợt) có chi phí B (VD định nhóm máu chỉ xét ngày có truyền máu)."""
+    A, B = bien_dich(cd["MA_A"]), bien_dich(cd.get("MA_B"))
     nguong = so(cd.get("NGUONG") or 1)
     theo_dot = "đợt" in (cd.get("PHAM_VI") or "").lower()
     out = []
     for lk, h in ctx.hs.items():
         if not _dung_doi_tuong(h, cd.get("DOI_TUONG")):
             continue
+        ngay_b = {_ngay(r) for r in _hang(ctx, lk) if B(r)} if B else None
+        if ngay_b is not None and not ngay_b:
+            continue
         nhom = collections.defaultdict(list)
         for r in _hang(ctx, lk):
-            if A(r):
+            if A(r) and (ngay_b is None or theo_dot or _ngay(r) in ngay_b):
                 nhom[((_ma_cua(r) or [""])[0], "" if theo_dot else _ngay(r))].append(r)
         for (ma, d), rs in nhom.items():
             tong = sum(so(r.get("SO_LUONG")) for r in rs)

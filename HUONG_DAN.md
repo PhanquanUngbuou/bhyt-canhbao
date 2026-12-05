@@ -91,6 +91,16 @@ Khi nhận bộ file chuyên đề mới từ BHXH: trên trang, mục **Học m
 
 Phần mềm học tên file, thứ tự cột, tên khoa và **mức trừ phim từng dịch vụ** (từ file "ko in phim"), lưu ở `danhmuc/mau_bhxh.json`.
 
+### Nạp bảng giá TT 22/2023 (khi Bộ Y tế sửa giá)
+
+Chuyên đề "VTYT đã bao gồm trong giá DVKT" (VT.SQ.0006_1) tra ghi chú "chưa bao gồm…" ở Phụ lục III TT 22/2023. Khi có bảng giá mới (file .xlsx, sheet "Phụ lục III"), chạy:
+
+```bash
+.venv/bin/python chay.py --nap-tt22 "/đường/dẫn/Phu luc TT 22 2023.xlsx"
+```
+
+Kết quả lưu ở `danhmuc/gia_tt22.json`. Khung giờ khám ngoại trú, giá giường HSCC và số ngày giường ngoại khoa tối đa sau mổ nằm trong `danhmuc/cau_hinh.json`.
+
 ## 6. Bảo mật
 
 - Thư mục `dulieu` và `ketqua` chứa thông tin người bệnh. Không gửi qua mạng xã hội hoặc email ngoài.

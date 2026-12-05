@@ -96,12 +96,12 @@ MAC_DINH = [
      "Cần dữ liệu các tháng trước mới so được"),
     ("Có", "XN.KH.0002", "Định nhóm máu ABO, Rh sai chỉ định", "Cần xem", "PHAI_DI_KEM", "Tất cả",
      "ten:Định nhóm máu", "nhom:7;nhom:8;ten:truyền máu|khối hồng cầu|tiểu cầu|huyết tương", "Trong đợt", "", "", "", "Toàn bộ", "",
-     "Chỉ định định nhóm máu ABO, Rh(D) với BN không truyền máu, phẫu thuật trong đợt", "QĐ 4410/QĐ-BYT ngày 9/11/2012", ""),
+     "Chỉ định định nhóm máu ABO, Rh(D) với BN không truyền máu, phẫu thuật trong đợt", "QĐ 4401/QĐ-BYT ngày 9/11/2012 (biên bản BHXH ghi nhầm 4410)", ""),
     ("Có", "CD.TK.0001", "Chụp CT 64-128 dãy nhiều lần trong ngày", "Cần xem", "VUOT_SO_LUONG", "Tất cả",
      "nhom:2&ten:cắt lớp vi tính.*64", "", "Cùng ngày (gộp mã)", 1, "", "", "Không tính tiền", "",
      "Chụp CT 64-128 dãy nhiều lần trong ngày y lệnh", "TT 39/2024/TT-BYT", ""),
     ("Có", "XN.TK.0001", "Thừa xét nghiệm, thủ thuật ở BN ngoại trú", "Cần xem", "VUOT_SO_LUONG", "Ngoại trú",
-     "nhom:1&!25.*;nhom:8&!25.*;nhom:18&!25.*", "", "Cùng ngày", 1, "", "", "Toàn bộ", "",
+     "nhom:1&!25.*", "", "Cùng ngày", 1, "", "", "Toàn bộ", "",
      "Thống kê thanh toán thừa số lượng", "QĐ 130, 4750, 3176/QĐ-BYT", ""),
     ("Có", "DV.TK.0008", "DVKT nội trú làm nhiều lần trong cùng ngày", "Cần xem", "VUOT_SO_LUONG", "Nội trú",
      "ten:sinh thiết|chọc hút|tế bào học&!25.*&!ten:hóa mô miễn dịch|cắt lạnh", "", "Cùng ngày", 1, "", "", "Toàn bộ", "",
@@ -124,6 +124,22 @@ MAC_DINH = [
      "Thanh toán chỉ định trong ngày NVYT chấm công nghỉ", "QĐ 130, 4750, 3176/QĐ-BYT", "Cần danhmuc/nghi_phep.xlsx"),
     ("Có", "CD.MAY", "DVKT trên máy không có trong PLHĐ", "Tự động", "DAC_THU", "Tất cả", "", "", "", "", "", "", "", "",
      "Máy không có trong phụ lục hợp đồng", "Hợp đồng KCB BHYT 2026", "Cần danhmuc/may_hop_dong.xlsx"),
+    # Bổ sung 12/2026
+    ('Có', 'VT.SQ.0006', "VTYT có ghi chú 'Không thanh toán riêng' trong TT 04", 'Tự động', 'TRU_CO_DINH', 'Tất cả', 'N01.*;N02.01.*;N02.02.*;N03.04.*;N03.06.*;N03.07.*;N05.01.*;N05.02.*;N09.*', '', '', '', '', '', 'Toàn bộ', '', "VTYT có ghi chú 'Không thanh toán riêng' tại Phụ lục 01 TT 04/2017", 'TT 04/2017/TT-BYT; TT 22/2023/TT-BYT; TT 39/2018/TT-BYT', 'Theo nhóm VTYT TT 04: N01 bông/dung dịch, N02.01 băng, N02.02 băng dính, N03.04 kim châm cứu, N03.06 găng, N03.07 túi/lọ, N05.01-02 kim/chỉ khâu, N09'),
+    ('Có', 'VT.SQ.0006_1', 'VTYT đã bao gồm trong giá DVKT', 'Cần xem', 'DAC_THU', 'Tất cả', '', '', '', '', '', '', '', '', 'VTYT đã kết cấu trong giá DVKT, không thanh toán riêng', 'TT 39/2018/TT-BYT; Phụ lục III TT 22/2023/TT-BYT', 'Cần danhmuc/gia_tt22.json (chạy: python chay.py --nap-tt22 <Phu luc TT22.xlsx>)'),
+    ('Có', 'VT.SQ.0002', 'Vật tư y tế của BN ngoại trú', 'Cần xem', 'PHAI_DI_KEM', 'Ngoại trú', 'nhom:10&ten:bơm tiêm|kim tiêm|dây truyền|kim luồn|dây thở|bơm cho ăn|túi nước tiểu', 'duong:2.*;bang:xml2&ten:oxy;!nhom:10&ten:Truyền|tiêm', 'Cùng ngày', '', '', '', 'Toàn bộ', '', 'VTYT tiêm truyền, oxy ở BN ngoại trú không dùng thuốc tiêm/truyền, oxy trong ngày', 'TT 39/2018/TT-BYT', 'VTYT dùng cho thủ thuật (đặt sonde, ống thông...) đã nằm trong giá thủ thuật'),
+    ('Có', 'TH.CC.0002', 'Thuốc tê, mê không có PTTT trong ngày', 'Cần xem', 'PHAI_DI_KEM', 'Tất cả', 'bang:xml2&ten:fresofol|propofol|midazolam|zodamid|fentanyl|rocuronium|esmeron|ketamin|thiopental|sufentanil|atracurium|vecuronium|sevofluran|isofluran', 'nhom:8;nhom:18', 'Cùng ngày', '', '', '', 'Toàn bộ', '', 'Thuốc mê, an thần, giãn cơ không có PTTT/thở máy cùng ngày y lệnh', 'TT 37/2024/TT-BYT; khoản 11 Điều 4d TT 39/2024', 'Mô phỏng file BHXH Q3/2026: chỉ trừ dòng thuốc không có PTTT cùng ngày'),
+    ('Có', 'TG.AG.0002', 'Giường ngoại khoa áp sai giá so với ngày phẫu thuật', 'Cần xem', 'DAC_THU', 'Nội trú', '', '', '', '', '', '', '', '', 'Giường ngoại khoa trước ngày PT hoặc từ ngày thứ 11 sau PT', 'Khoản 3 Điều 4c TT 39/2024/TT-BYT', 'Số ngày tối đa ở cau_hinh.json (giuong_ngoai_toi_da_sau_pt). BHXH Q3 trừ toàn bộ dòng giường'),
+    ('Có', 'TG.KH.0001', 'Giường Hồi sức tích cực', 'Cần xem', 'DAC_THU', 'Nội trú', '', '', '', '', '', '', '', '', 'Giường HSTC không đủ điều kiện ICU: áp giá giường Hồi sức cấp cứu', 'QĐ 01/2008/QĐ-BYT; khoản 5 Điều 4c TT 39/2024/TT-BYT', 'Điều kiện dùng: không có thông khí nhân tạo xâm nhập trong ngày. Giá HSCC ở cau_hinh.json'),
+    ('Có', 'TG.SC.0001', 'Giường Nội khoa loại 1 tại khoa Gây mê hồi sức', 'Cần xem', 'TRU_CO_DINH', 'Nội trú', 'nhom:15&ten:Nội khoa&truong:MA_KHOA=K26', '', '', '', '', '', 'Không tính tiền', '', 'Giường nội khoa loại 1 sai chỉ định', 'TT 39/2024/TT-BYT; TT 22/2023/TT-BYT', 'BHXH Q3 liệt kê 541 ngày giường NK1 ở K26, chưa ghi mức trừ'),
+    ('Có', 'DV.TK.0003', 'Thở máy, Oxy vượt quá số ngày điều trị', 'Tự động', 'DAC_THU', 'Tất cả', '', '', '', '', '', '', '', '', 'Tổng giờ thở máy + oxy vượt thời gian điều trị', 'Quyết định phê duyệt giá', ''),
+    ('Có', 'DV.SQ.0003', 'Hút đờm trong quy trình DVKT khác', 'Tự động', 'CUNG_NGAY', 'Tất cả', 'ten:^Hút đờm', 'ten:nội khí quản|mở khí quản|nội soi phế quản', 'Cùng ngày', '', '', '', 'Toàn bộ', '', 'DVKT nằm trong quy trình của DVKT khác', 'Điểm a khoản 4 Điều 4 TT 35/2016; QĐ 1904/QĐ-BYT', ''),
+    ('Có', 'DV.SQ.0001', 'Thay băng sai quy định', 'Cần xem', 'PHAI_DI_KEM', 'Nội trú', 'ten:^Thay băng', 'nhom:8&!ten:nội soi', 'Trong đợt', '', '', '', 'Toàn bộ', '', 'Thay băng không thuộc trường hợp được thanh toán', 'Khoản 3, 4 Điều 4d TT 39/2024/TT-BYT', 'Chỉ bắt đợt không có phẫu thuật mở; trường hợp có PT mở vẫn cần xem bệnh án (nhiễm trùng, ≥2 đường mổ...)'),
+    ('Có', 'DV.TK.0016_3', 'Thụt tháo bằng thuốc', 'Cần xem', 'CUNG_NGAY', 'Tất cả', 'ten:^Thụt tháo', 'duong:4.06;bang:xml2&ten:fleet|microlax|enema', 'Cùng ngày', '', '', '', 'Toàn bộ', '', 'Không đúng quy trình, thụt bằng thuốc', 'QĐ 3805/QĐ-BYT (quy trình thụt tháo)', ''),
+    ('Có', 'XN.TK.0007', 'Định nhóm máu ABO tại khoa XN', 'Tự động', 'VUOT_SO_LUONG', 'Tất cả', '22.0279.*;ten:Định nhóm máu hệ ABO \\(kỹ thuật ống nghiệm', 'nhom:7;nhom:17', 'Cùng ngày', 1, '', '', 'Chênh lệch giá', 23100, 'Từ đơn vị máu thứ 2 chỉ thanh toán giá định nhóm ABO bằng giấy', 'Điểm a khoản 12 Điều 4d TT 39/2024/TT-BYT', 'Giá thay thế = Định nhóm máu hệ ABO bằng giấy'),
+    ('Có', 'DV.TK.0001', 'Bệnh nhân thừa DVKT ngoại trú', 'Cần xem', 'VUOT_SO_LUONG', 'Ngoại trú', 'nhom:2&!25.*&!ten:X-quang|cắt lớp|cộng hưởng|tuyến vú;nhom:8&!25.*;nhom:18&!25.*', '', 'Cùng ngày', 1, '', '', 'Toàn bộ', '', 'Thống kê thanh toán thừa số lượng', 'QĐ 130, 4750, 3176/QĐ-BYT', 'Tách từ XN.TK.0001 (XN.TK.0001 nay chỉ còn xét nghiệm)'),
+    ('Có', 'KT63', 'Thuốc đạm 3 ngăn sai chỉ định', 'Cần xem', 'THEO_BENH', 'Tất cả', 'bang:xml2&ten:olimel|kabiven|nutriflex|combilipid|omegaflex', '', '', '', '', 'C;D0;K;E40;E41;E42;E43;E44;E46;R63;R64;J96;R57;A41', 'Toàn bộ', '', 'Không đúng chỉ định', 'STT 990 Phụ lục I TT 20/2022/TT-BYT', 'Chỉ thanh toán khi không nuôi dưỡng được đường tiêu hóa: hồi sức, cấp cứu, ung thư, bệnh tiêu hóa, SDD nặng'),
+    ('Có', 'HD.DQ.0001', 'KCB ngày nghỉ, lễ, ngoài giờ hành chính', 'Nhắc', 'DAC_THU', 'Ngoại trú', '', '', '', '', '', '', '', '', 'Vào viện ngoài khung giờ KCB đã đăng ký', 'Hợp đồng KCB BHYT 2026', 'Khung giờ ở cau_hinh.json (gio_hanh_chinh)'),
     # Chờ thông tư – điền MA_A, MA_BENH rồi đổi BAT = Có
     ("Không", "XN.SC.0011", "Marker ung thư sai chỉ định", "Cần xem", "THEO_BENH", "Tất cả", "", "", "", "", "", "", "Toàn bộ", "",
      "Xét nghiệm không đúng điều kiện TT 39/2024", "TT 39/2024/TT-BYT", "CHỜ THÔNG TƯ: điền mã từng marker + mã bệnh được phép"),
@@ -183,7 +199,7 @@ CÁCH THÊM / SỬA CHUYÊN ĐỀ
 CÁC KIỂU LUẬT
 CUNG_NGAY – chi phí A bị trừ khi trong phạm vi có chi phí B. VD: Siêu âm ổ bụng (A) cùng ngày Siêu âm hệ tiết niệu (B). CACH_TRU = 'Chênh lệch giá' thì trừ (A + B − GIA_THAY_THE), dùng khi phải gộp về 1 mã đúng.
 PHAI_DI_KEM – chi phí A bị trừ khi trong phạm vi KHÔNG có chi phí B. VD: thuốc cản quang (A) không có chụp có tiêm (B).
-VUOT_SO_LUONG – tổng số lượng của A trong ngày (hoặc trong đợt) vượt NGUONG thì trừ phần vượt. VD: GPB ≥ 2 lần/ngày, NGUONG = 1.
+VUOT_SO_LUONG – tổng số lượng của A trong ngày (hoặc trong đợt) vượt NGUONG thì trừ phần vượt. VD: GPB ≥ 2 lần/ngày, NGUONG = 1. Có ghi MA_B thì chỉ xét ngày có chi phí B.
 KHOANG_CACH – A làm lại cách lần trước (cùng người bệnh, kể cả đợt trước trong dữ liệu đã nhập) dưới NGUONG ngày/giờ.
 THEO_BENH – A chỉ được thanh toán khi hồ sơ có mã bệnh (chính hoặc kèm theo) thuộc cột MA_BENH. Dùng cho marker, PET/CT, thuốc theo TT 20...
 TRU_CO_DINH – mọi dòng A (đúng đối tượng) đều bị trừ: toàn bộ, hoặc GIA_THAY_THE × số lượng nếu CACH_TRU = 'Mức cố định'.

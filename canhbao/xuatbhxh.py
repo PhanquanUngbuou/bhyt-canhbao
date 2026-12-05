@@ -192,6 +192,8 @@ def xuat_chuyen_de(ma_cd, meta, ds, mau, thu_muc, cskcb="01916", dv=None):
             elif isinstance(x.value, float):
                 x.number_format = "#,##0"
     ten_file = (m or {}).get("ten_file") or f"{cskcb}_CD_{ma_cd}"
+    if m and ma_cd not in ds_mau:  # mượn mẫu của mã gốc -> thêm mã riêng để không đè file của mã gốc
+        ten_file = f"{ten_file}_{ma_cd}"
     if meta.get("ten_file"):
         ten_file = meta["ten_file"]
     p = os.path.join(thu_muc, _ten_file_an_toan(ten_file) + ".xlsx")

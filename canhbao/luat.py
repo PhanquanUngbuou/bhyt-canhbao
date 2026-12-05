@@ -184,21 +184,46 @@ def hoa_tri_lien_tuc(ctx, cd=None):
     return out
 
 
+def _tg_xml4(ctx, lk):
+    """Kết quả Triglycerid (mmol/L) trong XML4 của hồ sơ; None nếu không có."""
+    try:
+        rows = ctx.con.execute("SELECT GIA_TRI, DON_VI_DO, TEN_CHI_SO, MA_DICH_VU FROM XML4 WHERE MA_LK=?", (lk,)).fetchall()
+    except Exception:
+        return []
+    out = []
+    for g, dv, t, m in rows:
+        if co("triglycerid", t) or str(m or "").startswith("23.0158"):
+            v = so(g)
+            if v and "mg" in (dv or "").lower():
+                v = v / 88.5
+            if v:
+                out.append(v)
+    return out
+
+
 @luat("XN.TK.0009", "LDL-C nội suy (làm cùng Cholesterol TP + HDL + Triglycerid)", "Cần xem",
       "BHXH giảm trừ LDL có kết quả tính toán từ XN khác (điểm b khoản 4 Điều 4 TT 35/2016)")
 def ldl(ctx):
+    """QĐ 374/QĐ-BYT (05/02/2026, hiệu lực 01/7/2026) quy trình 63: LDL-C TÍNH TOÁN từ Cholesterol TP, Triglycerid,
+    HDL-C khi Triglycerid <= 4,5 mmol/L -> làm đủ 3 XN này thì không thanh toán thêm định lượng LDL-C.
+    Triglycerid > 4,5 mmol/L (lấy từ XML4) thì định lượng LDL trực tiếp là hợp lý -> không cảnh báo."""
     out = []
     for lk, h in ctx.hs.items():
-        theo_gio = collections.defaultdict(list)
+        theo_ngay_ = collections.defaultdict(list)
         for r in ctx.dv[lk]:
-            theo_gio[r.get("NGAY_YL")].append(r)
-        for g, rs in theo_gio.items():
+            theo_ngay_[ngay(r)].append(r)
+        for g, rs in theo_ngay_.items():
             t = " | ".join(ten(r) for r in rs)
             if co("Cholesterol toàn phần", t) and co("HDL", t) and co("Triglycerid", t):
+                tg_ = _tg_xml4(ctx, lk)
+                if tg_ and max(tg_) > 4.5:
+                    continue
                 for r in rs:
                     if co(r"LDL", ten(r)):
                         out.append(cb(h, r, so(r.get("THANH_TIEN_BH")),
-                                      "Cùng lúc có Cholesterol TP, HDL, Triglycerid – LDL có thể tính bằng công thức"))
+                                      "Cùng ngày có Cholesterol TP, HDL-C, Triglycerid"
+                                      + (f" (TG {max(tg_):.2f} mmol/L ≤ 4,5)" if tg_ else "")
+                                      + ": LDL-C tính bằng công thức theo QĐ 374/QĐ-BYT"))
     return out
 
 

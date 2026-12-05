@@ -572,3 +572,45 @@ def ngoai_gio(ctx, cd=None):
                           gia_tri_lien_quan=so(h.get("T_TONGCHI_BH") or h.get("T_TONGCHI")),
                           them={"Phan_loai_ngay_vao": "Ngoai_gio_DK_ngay_lam_viec", "GIO_VAO": f"{hm[:2]}:{hm[2:]}"}))
     return out
+
+
+CHONG_DONG = r"heparin|lovenox|clexane|enoxaparin|fraxiparin|nadroparin|rivaroxaban|xarelto|apixaban|eliquis|dabigatran|pradaxa|warfarin|sintrom|acenocoumarol|fondaparinux|arixtra"
+
+
+@luat("XN.SC.0004", "Đông máu cơ bản ở BN không ung thư, không bệnh gan, không dùng chống đông", "Cần xem",
+      "QĐ 2017/QĐ-BYT ngày 09/06/2014 (quy trình kỹ thuật Huyết học – Truyền máu)")
+def dong_mau(ctx, cd=None):
+    """Mô phỏng file BHXH T9/2026: trừ PT, APTT, Fibrinogen, TT ở hồ sơ mà mã bệnh (chính + kèm theo) không có
+    ung thư (C, D0), bệnh gan (K70–K77), rối loạn đông máu (D65–D69); trong đợt không có thuốc chống đông,
+    không truyền máu. Có phẫu thuật/thủ thuật vẫn cảnh báo (BHXH vẫn trừ) nhưng ghi rõ để khoa giải trình."""
+    from .kieuluat import bien_dich
+    chon = bien_dich((cd or {}).get("MA_A")) or (lambda r: co(
+        r"Thời gian prothrombin|Thời gian thromboplastin|Fibrinogen|Thời gian thrombin", ten(r)))
+    loai_tru = re.compile(r"^(C|D0|K7[0-7]|D6[5-9])")
+    out = []
+    for lk, h in ctx.hs.items():
+        xn = [r for r in ctx.dv[lk] if r.get("MA_NHOM") == "1" and chon(r)]
+        if not xn:
+            continue
+        benh = [x.strip().upper() for x in re.split(r"[;,]", f"{h.get('MA_BENH_CHINH') or ''};{h.get('MA_BENH_KT') or ''}") if x.strip()]
+        if any(loai_tru.match(b) for b in benh):
+            continue
+        if any(co(CHONG_DONG, ten(r)) for r in ctx.th[lk]) or any(r.get("MA_NHOM") in ("7", "17") for r in ctx.dv[lk] + ctx.th[lk]):
+            continue
+        pt = [r for r in ctx.dv[lk] if r.get("MA_NHOM") == "8"]
+        tt = [r for r in ctx.dv[lk] if r.get("MA_NHOM") == "18" and co(r"sinh thiết|chọc|dẫn lưu|catheter|cắt|nội soi.*(can thiệp|sinh thiết|cắt|nong|đặt)", ten(r))]
+        for r in xn:
+            if pt:
+                p0 = min(pt, key=lambda x: abs((tg(x.get("NGAY_YL")) or datetime.max) - (tg(r.get("NGAY_YL")) or datetime.min)))
+                ghi = (f"CÓ PHẪU THUẬT: {ten(p0)[:70]} ngày {ngay(p0)[6:8]}/{ngay(p0)[4:6]} – giải trình XN đông máu đánh giá "
+                       "trước phẫu thuật, kèm phiếu PT/biên bản hội chẩn")
+                huong = "Giải trình: có phẫu thuật"
+            elif tt:
+                ghi = (f"CÓ THỦ THUẬT XÂM LẤN: {ten(tt[0])[:70]} – có thể giải trình đánh giá nguy cơ chảy máu trước thủ thuật")
+                huong = "Giải trình: có thủ thuật xâm lấn"
+            else:
+                ghi = f"Không có PT, thủ thuật, chống đông, truyền máu; mã bệnh {';'.join(benh)}"
+                huong = "Khó giải trình"
+            out.append(cb(h, r, so(r.get("THANH_TIEN_BH")), ghi,
+                          them={"Danh_dau": huong, "Co_thuoc_chongdong": "", "Co_truyen_mau": ""}))
+    return out

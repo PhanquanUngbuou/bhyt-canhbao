@@ -111,7 +111,7 @@ def _bang_ham(khoa, dv=None):
         "tenbenhgop": gh("CHAN_DOAN_RV"),
         "tenpttttrongdotdt": _pttt(dv, ("8", "18"), False), "tenpttttrongngayyl": _pttt(dv, ("8", "18"), True),
         "tenpttttrongdotdt": _pttt(dv, ("8", "18"), False), "tenpttttrongdot": _pttt(dv, ("8", "18"), False),
-        "tenpttttrongngay": _pttt(dv, ("8", "18"), True), "tenpttcungngayyl": _pttt(dv, ("8", "18"), True),
+        "tenpttttrongngay": _pttt(dv, ("8", "18"), True), "tenptttt": _pttt(dv, ("8", "18"), False), "tenpttcungngayyl": _pttt(dv, ("8", "18"), True),
         "tenpttcungngay": _pttt(dv, ("8", "18"), True), "tenphauthuattrongngayyl": _pttt(dv, ("8",), True),
         "ghichú": lambda h, r, c: c["ghi_chu"], "ghichu": lambda h, r, c: c["ghi_chu"],
         "lydo": lambda h, r, c: c["ghi_chu"], "lydogiamtru": lambda h, r, c: c["ghi_chu"],

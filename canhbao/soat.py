@@ -3,7 +3,7 @@ import os
 import time
 from datetime import datetime
 
-from . import baocao, cauhinh, chuyende, docxml, luat, maubhxh, sotonghop, xuatbhxh
+from . import __version__, baocao, cauhinh, chuyende, docxml, luat, maubhxh, sotonghop, xuatbhxh
 
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 THU_MUC_DM = os.path.join(GOC, "danhmuc")
@@ -58,6 +58,7 @@ def soat(nguon, bao=print):
         "Nguồn dữ liệu": nguon,
         "Số hồ sơ soát": f"{so_hs:,}",
         "Ngày ra viện": f"{min(ra)[6:8]}/{min(ra)[4:6]}/{min(ra)[:4]} – {max(ra)[6:8]}/{max(ra)[4:6]}/{max(ra)[:4]}" if ra else "",
+        "Phiên bản phần mềm": __version__,
         "Thời điểm chạy": datetime.now().strftime("%d/%m/%Y %H:%M"),
         "File XML lỗi": len(loi),
         "Chuyên đề đang bật / tổng": f"{len(bat)} / {len(ds_cd)}",

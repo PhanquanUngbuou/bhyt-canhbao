@@ -103,6 +103,8 @@ def _tien_tru(c, nhom):
     if not g:
         return "Chỉ nhắc, không tính tiền" if nhom == "Nhắc" else "Chưa tính được tiền (xem đầu sheet)"
     f = lambda x: f"{x:,.0f}".replace(",", ".")
+    if tt and g > tt * 1.01:
+        return f"Trừ {f(g)} đ, tính gộp dòng này với chi phí đi kèm (xem cột 'Vì sao')"
     if tt and g >= tt * 0.99:
         return f"Trừ toàn bộ dòng: {f(g)} đ"
     return f"Trừ một phần: {f(g)} đ / {f(tt)} đ" if tt else f"Trừ {f(g)} đ"
@@ -363,7 +365,7 @@ def xuat(kq, thong_tin, duong_dan, ten_khoa=None, dv=None, chua_chay=(), ky_truo
     ws["A1"].font = Font(bold=True, size=16, color=XANH_DAM)
     ws.merge_cells("A2:M2")
     ws["A2"] = (f"Hồ sơ ra viện {thong_tin.get('Ngày ra viện', '')} · {thong_tin.get('Số hồ sơ soát', '')} hồ sơ · "
-                f"chạy lúc {thong_tin.get('Thời điểm chạy', '')}")
+                f"chạy lúc {thong_tin.get('Thời điểm chạy', '')} · phần mềm phiên bản {thong_tin.get('Phiên bản phần mềm', '')}")
     ws["A2"].font = Font(italic=True, color="404040")
     khong_nhac = [t for t in th if t["nhom"] != "Nhắc"]
     so_hs = len({(c["hs"] or {}).get("MA_LK") for t in khong_nhac for c in kq[t["ma"]][1]})

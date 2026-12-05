@@ -6,6 +6,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from . import __version__
 from .luat import so, tg
 
 LOAI_KCB = {"01": "Khám", "02": "Ngoại trú", "03": "Nội trú", "04": "Nội trú ban ngày"}
@@ -202,4 +203,4 @@ input[type=text]{width:70%;padding:7px;font-size:14px}button{padding:8px 16px;fo
 
 def trang_html(than, tieu_de="Cảnh báo nguy cơ xuất toán BHYT"):
     return f"<!DOCTYPE html><html lang=vi><head><meta charset=utf-8><title>{tieu_de}</title><style>{CSS}</style></head>" \
-           f"<body><header><h1>{tieu_de} – BV Ung bướu Hà Nội (01916)</h1></header><main>{than}</main></body></html>"
+           f"<body><header><h1>{tieu_de} – BV Ung bướu Hà Nội (01916) <small style='font-weight:normal;font-size:13px'>phiên bản {__version__}</small></h1></header><main>{than}</main></body></html>"

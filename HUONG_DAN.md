@@ -1,4 +1,6 @@
-# Phần mềm cảnh báo nguy cơ xuất toán BHYT – bản 0.2
+# Phần mềm cảnh báo nguy cơ xuất toán BHYT – phiên bản 3.0
+
+Số phiên bản nằm trong file `VERSION`, hiện trên trang phần mềm và trong file tổng hợp. Mỗi lần cập nhật lên GitHub tăng phiên bản (3.0, 3.1, 3.2…) và ghi thay đổi vào `LICH_SU_PHIEN_BAN.md`.
 
 Phần mềm đọc file XML hồ sơ (chuẩn QĐ 130/4750/3176) **trước khi gửi lên cổng giám định**. Nó chạy các luật mô phỏng những chuyên đề BHXH Hà Nội đã dùng để trừ tiền BV các quý trước, rồi xuất danh sách ca có nguy cơ theo từng chuyên đề, từng khoa.
 

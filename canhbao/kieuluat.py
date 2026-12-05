@@ -145,10 +145,16 @@ def kieu_cung_ngay(ctx, cd):
             if not kem:
                 continue
             if chenh:
-                gt = max(tien(a) + tien(kem[0]) - so(cd.get("GIA_THAY_THE")), 0)
+                gia = so(cd.get("GIA_THAY_THE"))
+                gt = max(tien(a) + tien(kem[0]) - gia, 0)
+                v = lambda x: f"{x:,.0f}".replace(",", ".")
+                ly_do = (f"Tính 2 dòng: {_ten(a)[:60]} {v(tien(a))} đ + {_ten(kem[0])[:40]} {v(tien(kem[0]))} đ "
+                         f"= {v(tien(a) + tien(kem[0]))} đ. BHXH chỉ trả {v(gia)} đ cho cả hai → trừ {v(gt)} đ. "
+                         f"({cd.get('LY_DO') or ''})")
             else:
                 gt = _tru(cd, a, tien(a))
-            out.append(cb(h, a, gt, f"{cd.get('LY_DO') or ''} – kèm: {_ten(kem[0])[:60]}".strip(" –"),
+                ly_do = f"{cd.get('LY_DO') or ''} – kèm: {_ten(kem[0])[:60]}".strip(" –")
+            out.append(cb(h, a, gt, ly_do,
                           them={"Ten_CP_lien_quan": _ten(kem[0]), "Ngay_YL_lien_quan": kem[0].get("NGAY_YL")}))
     return out
 

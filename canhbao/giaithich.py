@@ -44,9 +44,12 @@ CD = {
     "XN.TK.0002": ("Xét nghiệm giải phẫu bệnh (trừ hoá mô miễn dịch) tính từ 2 lần trở lên trong cùng một ngày.",
                    "Phần số lượng vượt quá 1 lần/ngày.",
                    "Nếu thực sự có nhiều bệnh phẩm, nhiều vị trí khác nhau: ghi rõ số mẫu, vị trí trên phiếu GPB để giải trình. Nhập trùng thì sửa số lượng."),
-    "KT01_19": ("Nội soi đại trực tràng có gây mê, BV lại tính thêm dịch vụ gây mê riêng. Giá nội soi đã có phần gây mê.",
-                "Phần chênh lệch: BHXH chỉ trả theo giá thay thế ghi ở cột 'Vì sao bị cảnh báo'.",
-                "Chọn đúng mã: đã tính gây mê riêng thì dùng mã nội soi không gây mê, hoặc ngược lại. Sửa trên HIS."),
+    "KT01_19": ("Nội soi đại trực tràng tính 2 dòng: dòng nội soi (352.100 đ) + dòng 'Gây mê khác' (868.900 đ). Theo quy trình nội soi "
+                "(QĐ 3805/QĐ-BYT) gây mê nằm trong quy trình, BHXH chỉ trả bằng giá 'nội soi đại trực tràng có gây mê' 677.500 đ. "
+                "Đây là lỗi CÁCH TÍNH TIỀN, KHÔNG xét chẩn đoán: BN ung thư đại trực tràng vẫn bị trừ.",
+                "Phần chênh lệch của cả cặp: (nội soi + gây mê khác) − 677.500 đ, thường là 543.500 đ mỗi lần nội soi.",
+                "Không cần đối chiếu chẩn đoán. Khoa nội soi và phòng KHTH thống nhất cách tính tiền: dùng mã nội soi có gây mê thay "
+                "cho 2 mã riêng. Muốn giữ cách tính hiện tại thì phải có căn cứ giá được duyệt để giải trình với BHXH."),
     "DV.AG.0005_5": ("Truyền hoá chất liên tục (một lần truyền kéo dài qua đêm) nhưng tính thành 2 lần ở 2 ngày liền nhau.",
                      "Lần tính thứ 2.",
                      "Xem phiếu theo dõi truyền: giờ bắt đầu, giờ kết thúc. Là 2 lần truyền riêng biệt thì giải trình kèm phiếu; là 1 lần kéo dài thì sửa còn 1."),
@@ -62,9 +65,13 @@ CD = {
     "XN.CN.0001": ("Khí máu đã cho kết quả điện giải, lactat, calci ion. Làm thêm các xét nghiệm này riêng trong cùng y lệnh là trùng.",
                    "Toàn bộ dòng điện giải đồ / lactat / calci ion cùng y lệnh với khí máu.",
                    "Không chỉ định đồng thời. Nếu cần kiểm tra lại bằng máy khác vì lý do chuyên môn thì ghi rõ."),
-    "XN.TK.0008": ("Số lần phản ứng hoà hợp tính tiền nhiều hơn số túi máu thực truyền.",
-                   "Số lần phản ứng hoà hợp vượt quá số túi máu.",
-                   "Đối chiếu phiếu lĩnh máu, phiếu truyền máu; sửa số lượng cho khớp số túi."),
+    "XN.TK.0008": ("BHXH đếm THEO TỪNG NGÀY Y LỆNH: số XN phản ứng hoà hợp 22ºC trong ngày nhiều hơn số túi máu (chế phẩm máu) "
+                   "trong cùng ngày thì trừ phần vượt. Không tính XN hoà hợp có kháng globulin. Chỉ định hoà hợp hôm nay nhưng "
+                   "mai mới truyền máu thì BHXH VẪN TRỪ ngày hôm nay.",
+                   "Phần số lượng vượt, trừ loại rẻ trước (ống nghiệm trước Gelcard).",
+                   "Xem cột 'Hướng giải trình'. 'Truyền máu ngày sau': giải trình là chỉ định trước ngày truyền, kèm phiếu dự trù/lĩnh "
+                   "máu và phiếu truyền máu. 'Đủ túi trong đợt': kiểm tra ngày y lệnh của túi máu có nhập đúng không. 'Khó giải "
+                   "trình': XN nhiều hơn số túi cả đợt, đối chiếu số túi thực truyền."),
     "PT.TK.0002": ("Phẫu thuật khai phương pháp vô cảm (trường PP_VO_CAM) không phải gây mê, nhưng lại tính tiền theo giá gây mê (giá gây mê cao hơn gây tê).",
                    "Phần chênh lệch giữa giá gây mê và giá gây tê (phần mềm chưa tính được vì chưa có bảng giá gây tê).",
                    "Mổ gây mê thật: sửa PP_VO_CAM = 1 (gây mê) trên HIS và có phiếu gây mê. Mổ gây tê: dùng mã giá gây tê."),

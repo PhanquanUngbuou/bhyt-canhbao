@@ -227,25 +227,67 @@ def ldl(ctx):
     return out
 
 
-@luat("XN.TK.0008", "Phản ứng hoà hợp nhiều hơn số túi máu truyền trong ngày", "Tự động",
+@luat("XN.TK.0008", "Phản ứng hoà hợp 22ºC nhiều hơn số túi máu truyền trong ngày", "Tự động",
       "Khoản 5 Điều 43 TT 26/2013/TT-BYT")
 def hoa_hop(ctx):
+    """Như BHXH (khớp 104/104 nhóm file raw Q3/2026): theo NGÀY Y LỆNH, số XN hoà hợp 22ºC nước muối vượt số túi máu
+    (chế phẩm máu nhóm 17) trong ngày thì trừ phần vượt, trừ loại rẻ trước (ống nghiệm trước Gelcard).
+    Không tính XN hoà hợp có kháng globulin. Ghi rõ nếu túi máu được truyền ở ngày khác để khoa giải trình."""
     out = []
+    v = lambda d: f"{d[6:8]}/{d[4:6]}"
     for lk, h in ctx.hs.items():
         tui = collections.Counter()
-        for r in ctx.dv[lk] + ctx.th[lk]:
-            if r.get("MA_NHOM") == "7":
+        for r in ctx.th[lk] + ctx.dv[lk]:
+            if r.get("MA_NHOM") == "17" and not co(r"^\s*dụng cụ", ten(r)):
                 tui[ngay(r)] += so(r.get("SO_LUONG"))
+        xn_ngay = {}
         for d, rs in theo_ngay(ctx.dv[lk]).items():
-            hh = sorted([r for r in rs if co("hòa hợp|hoà hợp", ten(r))], key=lambda r: so(r.get("DON_GIA_BH")))
+            hh = [r for r in rs if co("hòa hợp|hoà hợp", ten(r)) and co(r"22|nước muối", ten(r)) and not co("globulin", ten(r))]
+            if hh:
+                xn_ngay[d] = hh
+        if not xn_ngay:
+            continue
+        xn_dot = sum(so(r.get("SO_LUONG")) for hh in xn_ngay.values() for r in hh)
+        tui_dot = sum(tui.values())
+        for d, hh in sorted(xn_ngay.items()):
             sl = sum(so(r.get("SO_LUONG")) for r in hh)
             thua = sl - tui[d]
-            for r in hh:  # trừ dần từ loại rẻ nhất (BHXH giữ kỹ thuật gelcard)
+            if thua <= 0:
+                continue
+            # túi máu ở các ngày sau (tối đa 3 ngày) còn "dư" so với XN hoà hợp của chính ngày đó
+            d0 = tg(d + "0000")
+            sau = []
+            for d2, n in sorted(tui.items()):
+                t2 = tg(d2 + "0000")
+                if d0 and t2 and 0 < (t2 - d0).days <= 3:
+                    du = n - sum(so(r.get("SO_LUONG")) for r in xn_ngay.get(d2, []))
+                    if du > 0:
+                        sau.append(f"{du:g} túi ngày {v(d2)}")
+            hai_kt = any(co("ống nghiệm", ten(r)) for r in hh) and any(co("gelcard|scangel", ten(r)) for r in hh)
+            if sau:
+                huong = "Giải trình: truyền máu ngày sau"
+                them_gc = (f" Có truyền {', '.join(sau)}: chỉ định hoà hợp trước ngày truyền. Giải trình kèm phiếu dự trù/lĩnh máu "
+                           "và phiếu truyền máu.")
+            elif tui_dot >= xn_dot:
+                huong = "Giải trình: đủ túi trong đợt"
+                them_gc = " Cả đợt đủ túi máu so với XN, kiểm tra ngày y lệnh túi máu có nhập đúng không."
+            elif hai_kt and sl <= 2 * tui[d]:
+                huong = "Làm 2 kỹ thuật cho 1 túi"
+                them_gc = (" Mỗi túi làm cả ống nghiệm và Gelcard: BHXH chỉ trả 1 lần/túi, trừ lần ống nghiệm. Khó giải trình; "
+                           "khoa Huyết học – Truyền máu cân nhắc chỉ tính 1 kỹ thuật/túi.")
+            else:
+                huong = "Khó giải trình"
+                them_gc = " Cả đợt XN nhiều hơn số túi máu."
+            for r in sorted(hh, key=lambda r: so(r.get("DON_GIA_BH"))):  # trừ dần từ loại rẻ nhất (BHXH giữ Gelcard)
                 if thua <= 0:
                     break
                 k = min(thua, so(r.get("SO_LUONG")))
                 out.append(cb(h, r, k * so(r.get("DON_GIA_BH")),
-                              f"{sl:g} XN hoà hợp / {tui[d]:g} túi máu trong ngày"))
+                              f"Ngày {v(d)}: {sl:g} XN hoà hợp 22ºC / {tui[d]:g} túi máu (cả đợt: {xn_dot:g} XN / {tui_dot:g} túi)."
+                              + them_gc,
+                              them={"Danh_dau": huong, "So_luong_tru": k, "TS_XN_trong_Ngay YL": sl,
+                                    "TS_tui_mau_trong_Ngay YL": tui[d], "Tongso_XN_trong_Dot DT": xn_dot,
+                                    "Tongso_tui_mau_trong_Dot DT": tui_dot}))
                 thua -= k
     return out
 

@@ -209,8 +209,25 @@ def kieu_vuot_so_luong(ctx, cd):
     return out
 
 
+def _benh_cua(h):
+    return [x.strip().upper() for x in re.split(r"[;,]", f"{h.get('MA_BENH_CHINH') or ''};{h.get('MA_BENH_KT') or ''}") if x.strip()]
+
+
+def _ap_dung_benh(h, ma_benh):
+    """Ô MA_BENH ở các kiểu (trừ THEO_BENH): trống = mọi bệnh; 'C34;C15' = chỉ hồ sơ có mã này;
+    '!C34;C15' = chỉ hồ sơ KHÔNG có mã nào trong danh sách."""
+    s = str(ma_benh or "").strip()
+    if not s:
+        return True
+    am = s.startswith("!")
+    ds = [x.strip().upper() for x in re.split(r"[;,\s]+", s.lstrip("!")) if x.strip()]
+    khop = any(b.startswith(d) for b in _benh_cua(h) for d in ds)
+    return not khop if am else khop
+
+
 def kieu_khoang_cach(ctx, cd):
-    """A lặp lại cách lần trước (cùng người bệnh, kể cả đợt cũ trong CSDL) dưới NGUONG ngày/giờ -> trừ."""
+    """A lặp lại cách lần trước (cùng người bệnh, kể cả đợt cũ trong CSDL) dưới NGUONG ngày/giờ -> trừ.
+    MA_BENH (tuỳ chọn) giới hạn nhóm bệnh áp dụng, xem _ap_dung_benh."""
     A = bien_dich(cd["MA_A"])
     nguong = so(cd.get("NGUONG"))
     gio = "giờ" in (cd.get("DON_VI_NGUONG") or "").lower() or "gio" in (cd.get("DON_VI_NGUONG") or "").lower()
@@ -224,7 +241,7 @@ def kieu_khoang_cach(ctx, cd):
         v.sort()
     out = []
     for lk, h in ctx.hs.items():
-        if not _dung_doi_tuong(h, cd.get("DOI_TUONG")):
+        if not _dung_doi_tuong(h, cd.get("DOI_TUONG")) or not _ap_dung_benh(h, cd.get("MA_BENH")):
             continue
         for r in _hang(ctx, lk):
             t = tg(r.get("NGAY_YL"))

@@ -41,7 +41,7 @@ CD = {
     "KT221": ("Số ngày giường tính tiền nhiều hơn số ngày nằm viện thực tế (theo quy tắc tính ngày giường của TT 35/2016, sửa bởi TT 39/2024).",
               "Số ngày giường thừa × đơn giá giường.",
               "Kiểm tra ngày vào, ngày ra, ngày chuyển khoa (ngày chuyển khoa chỉ tính 1 ngày giường cho 1 khoa). Sửa số ngày giường trên HIS."),
-    "XN.TK.0002": ("Xét nghiệm giải phẫu bệnh (trừ hoá mô miễn dịch) tính từ 2 lần trở lên trong cùng một ngày.",
+    "XN.TK.0002": ("BN nội trú, xét nghiệm giải phẫu bệnh / tế bào học (trừ hoá mô miễn dịch, kể cả sinh thiết tức thì) tính từ 2 lần trở lên trong cùng một ngày.",
                    "Phần số lượng vượt quá 1 lần/ngày.",
                    "Nếu thực sự có nhiều bệnh phẩm, nhiều vị trí khác nhau: ghi rõ số mẫu, vị trí trên phiếu GPB để giải trình. Nhập trùng thì sửa số lượng."),
     "KT01_19": ("Nội soi đại trực tràng tính 2 dòng: dòng nội soi (352.100 đ) + dòng 'Gây mê khác' (868.900 đ). Theo quy trình nội soi "
@@ -81,7 +81,7 @@ CD = {
     "VT.SQ.0003": ("BN nội trú, ngày đó không có thuốc tiêm/truyền nào nhưng vẫn tính bơm tiêm, kim tiêm, dây truyền, kim luồn.",
                    "Toàn bộ các dòng vật tư đó.",
                    "Xem y lệnh ngày đó: có tiêm truyền mà thuốc chưa lên XML thì bổ sung; không có thì xoá vật tư."),
-    "TH.CC.0005": ("Thuốc cản quang được tính tiền nhưng không có dịch vụ chụp 'có tiêm thuốc cản quang' (trong vòng ±1 ngày).",
+    "TH.CC.0005": ("Thuốc cản quang được tính tiền nhưng CẢ ĐỢT điều trị không có dịch vụ nào 'có tiêm thuốc cản quang' (chụp CT/MRI có tiêm, chụp mạch...).",
                    "Toàn bộ dòng thuốc cản quang.",
                    "Xem phiếu chụp: có tiêm thì sửa mã dịch vụ thành loại có cản quang; không tiêm thì bỏ thuốc."),
     "KT183": ("Chụp CT tính mã 'có tiêm thuốc cản quang' nhưng trong đợt không có thuốc cản quang nào.",
@@ -99,8 +99,10 @@ CD = {
     "CD.TK.0001": ("Chụp CT 64-128 dãy nhiều lần trong cùng một ngày.",
                    "Phần mềm chưa tính tiền. BHXH thường trừ lần thứ 2 hoặc áp giá chụp nhiều vùng.",
                    "Chụp nhiều vùng trong một lần thì dùng mã chụp nhiều vùng. Chụp 2 lần thật thì ghi rõ lý do."),
-    "XN.TK.0001": ("BN ngoại trú, cùng một xét nghiệm tính từ 2 lần trở lên trong một ngày.", "Phần số lượng vượt quá 1 lần/ngày.",
-                   "Kiểm tra chỉ định trùng; sửa số lượng. Làm lại thật (mẫu hỏng, kiểm tra lại) thì ghi rõ."),
+    "XN.TK.0001": ("BN khám / ngoại trú, cùng một xét nghiệm (hay gặp nhất: tế bào học áp nhuộm, nhuộm HE, chọc hút kim nhỏ) "
+                   "tính từ 2 lần trở lên trong một ngày.", "Phần số lượng vượt quá 1 lần/ngày (BHXH trừ số lần − 1).",
+                   "Hai vị trí tổn thương khác nhau (u giáp 2 thuỳ, vú + hạch nách, 2 polyp...) thì ghi rõ từng vị trí trên phiếu chỉ định "
+                   "và phiếu kết quả để giải trình. Nhập trùng thì sửa số lượng."),
     "DV.TK.0008": ("BN nội trú, sinh thiết / chọc hút / tế bào học cùng loại tính từ 2 lần trở lên trong một ngày.",
                    "Phần số lượng vượt quá 1 lần/ngày.",
                    "Nhiều vị trí khác nhau thì ghi rõ từng vị trí trong phiếu thủ thuật để giải trình; nhập trùng thì sửa."),
@@ -131,7 +133,9 @@ CD = {
     "CD.SC.0002": ("Chụp CT 64-128 dãy chỉ được trả giá 64-128 dãy khi BN có chẩn đoán ung thư hoặc các trường hợp TT 39/2024 quy định; "
                    "còn lại chỉ trả giá CT thường.",
                    "Phần chênh lệch giữa giá CT 64-128 dãy và giá CT thường.", _BENH),
-    "CD.KC.0003": ("PET/CT chỉ thanh toán cho một số loại ung thư và số lần nhất định trong 12 tháng (STT 05 Danh mục 1 TT 39/2024).",
+    "CD.KC.0003": ("PET/CT chỉ thanh toán cho một số loại ung thư và số lần nhất định trong 12 tháng (STT 05 Danh mục 1 TT 39/2024): "
+                   "lymphoma, phổi không tế bào nhỏ, thực quản, đại trực tràng, vòm được 2 lần trong 12 tháng đầu (chụp lại dưới 6 tháng bị trừ); "
+                   "ung thư khác chỉ 1 lần/12 tháng (chụp lại dưới 1 năm bị trừ). BHXH soát cả loại ung thư.",
                    "Toàn bộ dòng PET/CT.",
                    "Kiểm tra loại ung thư, mục đích chụp (chẩn đoán giai đoạn, đánh giá đáp ứng, nghi tái phát) và lần chụp trước. Ghi rõ trong bệnh án."),
     "KT02P1": ("HbA1c chỉ thanh toán cho BN đã chẩn đoán đái tháo đường.", "Toàn bộ dòng xét nghiệm.",
@@ -173,7 +177,8 @@ CD = {
                    "Kiểm tra tình trạng BN ngày đó (vận mạch, suy đa tạng...). Đủ điều kiện ICU thì ghi rõ trong bệnh án để giải trình."),
     "TG.SC.0001": ("Giường Nội khoa loại 1 tính tại khoa Gây mê hồi sức.", "Phần mềm chưa tính tiền (chờ xác nhận cách BHXH trừ).",
                    "Kiểm tra loại giường đúng với tình trạng BN."),
-    "DV.TK.0003": ("Tổng số giờ thở máy và thở oxy vượt quá số giờ BN nằm viện.", "Số giờ vượt × đơn giá.",
+    "DV.TK.0003": ("Tổng số giờ thở máy + thở oxy quy ra ngày (24 giờ = 1 ngày) nhiều hơn số ngày giường của hồ sơ.",
+                   "Số giờ vượt × đơn giá; BHXH trừ thở oxy trước, rồi đến thông khí nhân tạo.",
                    "Kiểm tra giờ bắt đầu, kết thúc thở máy/oxy trong phiếu theo dõi; sửa số lượng."),
     "DV.SQ.0003": ("Hút đờm tính riêng trong ngày có đặt nội khí quản, mở khí quản hoặc nội soi phế quản (quy trình các dịch vụ này đã có hút đờm).",
                    "Toàn bộ dòng hút đờm.", "Không tính hút đờm riêng trong các trường hợp này."),
@@ -183,7 +188,11 @@ CD = {
                      "Toàn bộ dòng thụt tháo.", "Thụt bằng thuốc thì chỉ tính thuốc, không tính dịch vụ thụt tháo."),
     "XN.TK.0007": ("Định nhóm máu ABO bằng kỹ thuật ống nghiệm tính nhiều lần khi truyền máu. Từ đơn vị máu thứ 2 chỉ trả giá định nhóm bằng giấy/phiến đá.",
                    "Phần chênh lệch giữa giá ống nghiệm và giá thay thế.", "Từ đơn vị máu thứ 2 dùng mã định nhóm bằng giấy/phiến đá."),
-    "DV.TK.0001": ("BN ngoại trú, cùng một dịch vụ (chẩn đoán hình ảnh, thăm dò, PTTT) tính từ 2 lần trở lên trong một ngày.",
+    "DL.SQ.0008": ("Người đứng tên chỉ định (mã bác sĩ trên dòng thuốc, vật tư, dịch vụ) là điều dưỡng hoặc kỹ thuật viên theo danh mục NVYT "
+                   "đã gửi BHXH. Điều dưỡng, KTV không được chỉ định thuốc, VTYT, DVKT.", "Toàn bộ dòng chi phí.",
+                   "Thường do mở 2 tài khoản HIS, nhặt nhầm tab điều dưỡng, hoặc quên chuyển VTYT sang hao phí PTTT. Sửa lại mã bác sĩ chỉ định "
+                   "đúng người trước khi gửi hồ sơ."),
+    "DV.TK.0001": ("BN ngoại trú, cùng một dịch vụ (chọc hút / sinh thiết dưới siêu âm, siêu âm phần mềm, khớp, vú, X-quang, thủ thuật) tính từ 2 lần trở lên trong một ngày.",
                    "Phần số lượng vượt quá 1 lần/ngày.", "Kiểm tra chỉ định trùng; sửa số lượng. Làm nhiều vị trí khác nhau thì ghi rõ."),
     "KT63": ("Dịch truyền đạm 3 ngăn (Kabiven, Olimel, Nutriflex...) chỉ thanh toán khi BN có chỉ định nuôi dưỡng tĩnh mạch "
              "(ung thư, suy kiệt, không ăn được...).", "Toàn bộ dòng thuốc.", _BENH),

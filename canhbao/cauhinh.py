@@ -66,6 +66,7 @@ def doc_danh_muc(thu_muc_dm):
     nv = doc_nhan_vien(thu_muc_dm)
     if nv:
         dm["nhan_vien"] = nv
+        dm["chuc_danh"] = doc_chuc_danh(thu_muc_dm)
     return dm
 
 
@@ -163,3 +164,17 @@ def doc_nhan_vien(thu_muc_dm):
         if ma_ and ten_:
             nv.setdefault(ma_, (str(ten_).strip(), str(r.get("TEN_KHOA") or "").strip()))
     return nv
+
+
+def doc_chuc_danh(thu_muc_dm):
+    """{mã CCHN: (chức danh NN, phạm vi CM)} – chức danh theo danh mục NVYT gửi BHXH: 1 bác sĩ, 3 điều dưỡng,
+    4 hộ sinh, 5 kỹ thuật viên, 2 y sĩ..."""
+    p = os.path.join(thu_muc_dm, "nhan_vien.xlsx")
+    if not os.path.exists(p):
+        return {}
+    out = {}
+    for r in _doc_bang(p):
+        ma_ = str(r.get("MACCHN") or "").strip()
+        if ma_ and r.get("CHUCDANH_NN") not in (None, ""):
+            out.setdefault(ma_, (str(r.get("CHUCDANH_NN")).strip().split(".")[0], str(r.get("PHAMVI_CM") or "").strip()))
+    return out

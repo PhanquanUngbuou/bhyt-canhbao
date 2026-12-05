@@ -24,7 +24,7 @@ GIAI_THICH = {
     "PHAM_VI": "Cùng y lệnh / Cùng ngày / ±1 ngày / Trong đợt; thêm chữ 'gộp mã' để cộng chung các mã",
     "NGUONG": "Số: SL tối đa, hoặc khoảng cách tối thiểu",
     "DON_VI_NGUONG": "ngày / giờ (cho KHOANG_CACH)",
-    "MA_BENH": "Mã ICD được thanh toán, cách nhau ; (C34 = mọi mã bắt đầu C34)",
+    "MA_BENH": "THEO_BENH: mã ICD được thanh toán, cách nhau ; (C34 = mọi mã bắt đầu C34). Kiểu khác: chỉ áp cho các mã này; bắt đầu bằng ! = trừ các mã này",
     "CACH_TRU": "Toàn bộ / Chênh lệch giá / Mức cố định / Không tính tiền",
     "GIA_THAY_THE": "Giá mã đúng (Chênh lệch giá) hoặc mức trừ 1 đơn vị (Mức cố định)",
     "LY_DO": "Lý do in ra file",
@@ -312,8 +312,6 @@ def _gop(kq, ma_cd, meta, ds, loi):
 # Sheet "ChuaChay" trong chuyen_de.xlsx: KHTH tự thêm/sửa/xoá. Cột AN_KHI_CO_FILE: dòng tự ẩn khi file danh mục đó đã có.
 COT_CHUA_CHAY = ["MA_CD", "TEN_CD", "TRANG_THAI", "THIEU_THONG_TIN", "DON_VI_CUNG_CAP", "AN_KHI_CO_FILE", "GHI_CHU"]
 CHUA_CHAY_MAC_DINH = [
-    ("DL.SQ.0008", "Nhân viên y tế thực hiện KCB sai phạm vi hành nghề", "Chưa chạy",
-     "Danh sách NVYT: mã/số CCHN, họ tên, phạm vi hành nghề, khoa làm việc (TT 32/2023/TT-BYT)", "Phòng Tổ chức cán bộ", "", ""),
     ("DL.TK.0006", "NVYT khám chữa bệnh trong thời gian nghỉ ốm", "Chưa chạy",
      "Danh sách NVYT nghỉ ốm: mã bác sĩ, từ ngày, đến ngày. Có thể ghi chung vào danhmuc/nghi_phep.xlsx với LY_DO = ốm",
      "Phòng Tổ chức cán bộ", "nghi_phep.xlsx", ""),

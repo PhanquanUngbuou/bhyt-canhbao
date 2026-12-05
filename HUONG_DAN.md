@@ -1,4 +1,4 @@
-# Phần mềm cảnh báo nguy cơ xuất toán BHYT – phiên bản 3.0
+# Phần mềm cảnh báo nguy cơ xuất toán BHYT – phiên bản 3.1
 
 Số phiên bản nằm trong file `VERSION`, hiện trên trang phần mềm và trong file tổng hợp. Mỗi lần cập nhật lên GitHub tăng phiên bản (3.0, 3.1, 3.2…) và ghi thay đổi vào `LICH_SU_PHIEN_BAN.md`.
 
@@ -9,6 +9,9 @@ Mọi xử lý diễn ra **trên máy này**: dữ liệu người bệnh không
 ## 1. Mở phần mềm
 
 - **Máy Mac:** bấm đúp `Mo_phan_mem_Mac.command`.
+  - Bản tải từ GitHub về, lần đầu macOS báo *"Not Opened – Apple could not verify..."*. Bấm **Done** (không bấm Move to Trash).
+  - Sau đó vào **System Settings → Privacy & Security**, kéo xuống mục Security, bấm **Open Anyway** cạnh dòng `Mo_phan_mem_Mac.command`, rồi bấm đúp lại.
+  - Hoặc mở Terminal, gõ `cd ` (có dấu cách), kéo thư mục phần mềm vào cửa sổ, Enter, rồi chạy: `xattr -dr com.apple.quarantine . && chmod +x Mo_phan_mem_Mac.command`.
 - **Máy Windows:** bấm đúp `Mo_phan_mem_Windows.bat`. Máy cần có Python 3.9 trở lên, tải tại python.org, khi cài nhớ tích "Add to PATH".
 
 Lần đầu mở, phần mềm tự cài thư viện nên máy cần có mạng. Những lần sau không cần mạng. Trình duyệt sẽ tự mở trang soát. Muốn tắt phần mềm thì đóng cửa sổ đen (Terminal hoặc cmd).

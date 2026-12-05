@@ -574,29 +574,76 @@ def giuong_icu(ctx, cd=None):
 @luat("DV.TK.0003", "Thở máy, thở oxy vượt quá thời gian điều trị", "Tự động",
       "Quyết định phê duyệt giá (đơn vị tính theo giờ thực tế)")
 def tho_may_vuot(ctx, cd=None):
+    """Như BHXH Q3/2026: quy tổng giờ thở máy + thở oxy ra ngày (24 giờ = 1 ngày), so với số ngày giường
+    đã thanh toán trong hồ sơ (không có giường thì so thời gian đợt). Phần vượt bị trừ, trừ thở oxy trước
+    (rẻ hơn), rồi đến thông khí nhân tạo, từ y lệnh muộn nhất."""
     from .kieuluat import tien
     out = []
     for lk, h in ctx.hs.items():
         vao, ra = tg(h.get("NGAY_VAO")), tg(h.get("NGAY_RA"))
-        if not vao or not ra or ra <= vao:
-            continue
         rs = [r for r in ctx.dv[lk] + ctx.th[lk]
               if co(r"Thông khí nhân tạo.*giờ|Thở Oxy", ten(r)) and co("giờ", ten(r) + (r.get("DON_VI_TINH") or ""))]
         if not rs:
             continue
-        gio = (ra - vao).total_seconds() / 3600
-        tong = sum(so(r.get("SO_LUONG")) for r in rs)
-        if tong <= gio + 0.01:
+        ngay_giuong = sum(so(r.get("SO_LUONG")) for r in ctx.dv[lk] if r.get("MA_NHOM") == "15")
+        if ngay_giuong:
+            toi_da, can = ngay_giuong * 24, f"số ngày giường {ngay_giuong:g}"
+        elif vao and ra and ra > vao:
+            toi_da = (ra - vao).total_seconds() / 3600
+            can = f"thời gian điều trị {toi_da / 24:.1f} ngày"
+        else:
             continue
-        vuot = tong - gio
-        for r in sorted(rs, key=lambda r: r.get("NGAY_YL") or "", reverse=True):
+        tong = sum(so(r.get("SO_LUONG")) for r in rs)
+        if tong <= toi_da + 0.01:
+            continue
+        vuot = tong - toi_da
+        thu_tu = sorted(rs, key=lambda r: (0 if co("oxy", ten(r)) else 1, "".join(chr(255 - ord(c)) for c in (r.get("NGAY_YL") or ""))))
+        for r in thu_tu:
             if vuot <= 0:
                 break
             k = min(vuot, so(r.get("SO_LUONG")))
             out.append(cb(h, r, tien(r, k),
-                          f"Tổng thở máy + oxy {tong:g} giờ > thời gian điều trị {gio:.1f} giờ; trừ {k:g} giờ",
-                          them={"So_luong_tru_DVT": round(k, 2), "So_luong_tru_Ngay": round(k / 24, 2)}))
+                          f"Tổng thở máy + oxy {tong:g} giờ = {tong / 24:.2f} ngày > {can}; trừ {k:g} giờ "
+                          f"({'oxy trừ trước' if co('oxy', ten(r)) else 'thông khí nhân tạo'})",
+                          them={"So_ngay_tho_may_O2": round(tong / 24, 2), "So_ngay_toi_da": round(toi_da / 24, 2),
+                                "So_luong_tru_DVT": round(k, 2), "So_luong_tru_Ngay": round(k / 24, 2)}))
             vuot -= k
+    return out
+
+
+@luat("DL.SQ.0008", "Nhân viên y tế thực hiện KCB sai phạm vi hành nghề", "Cần xem",
+      "Luật KCB 2023; Thông tư 32/2023/TT-BYT (phạm vi hành nghề); danh mục NVYT gửi BHXH")
+def sai_pham_vi(ctx, cd=None):
+    """Người đứng tên chỉ định (MA_BAC_SI) thuốc, VTYT, khám, DVKT không phải bác sĩ / y sĩ theo danh mục NVYT
+    (CHUCDANH_NN 3 điều dưỡng, 4 hộ sinh, 5 KTV...). Biên bản Q3/2026 có trừ chuyên đề này, chưa có file raw Q3 để đối chiếu. Lỗi thường gặp:
+    mở 2 tài khoản HIS, nhặt nhầm tab điều dưỡng, quên chuyển VTYT sang hao phí PTTT."""
+    cd_ = ctx.dm.get("chuc_danh") or {}
+    if not cd_:
+        return []
+    ten_cd = {"2": "y sĩ", "3": "điều dưỡng", "4": "hộ sinh", "5": "kỹ thuật viên", "6": "dược sĩ"}
+    out = []
+    for lk, h in ctx.hs.items():
+        for r in ctx.dv[lk] + ctx.th[lk]:
+            nhom = r.get("MA_NHOM") or ""
+            # HIS ghi điều dưỡng cho giường và VTYT tiêu hao hằng ngày – BHXH không xét. Chỉ xét thuốc, máu,
+            # khám, DVKT và VTYT đi kèm PTTT (loại BHXH đã trừ: túi nước tiểu, NKQ, bộ gây tê, dao siêu âm, dẫn lưu).
+            if nhom in ("12", "14", "15", "16") or co(r"^thở oxy", ten(r)):
+                continue
+            if nhom == "10" and not co(r"túi nước tiểu|nội khí quản|gây tê|harmonic|dao siêu âm|dẫn lưu", ten(r)):
+                continue
+            for bs in (r.get("MA_BAC_SI") or "").split(";"):
+                bs = bs.strip()
+                if not bs or bs not in cd_:
+                    continue
+                cdn, pv = cd_[bs]
+                if cdn in ("1", "2"):  # bác sĩ, y sĩ được chỉ định
+                    continue
+                ten_nv = (ctx.dm.get("nhan_vien") or {}).get(bs, ("", ""))[0]
+                out.append(cb(h, r, so(r.get("THANH_TIEN_BH")),
+                              f"Người chỉ định {ten_nv} ({bs}) là {ten_cd.get(cdn, 'chức danh ' + cdn)} theo danh mục NVYT, "
+                              f"không được chỉ định {('thuốc' if r.get('_BANG') == 'xml2' else ten(r)[:40])}",
+                              them={"Chuc_danh_NVYT": ten_cd.get(cdn, cdn), "Pham_vi_CM": pv}))
+                break
     return out
 
 

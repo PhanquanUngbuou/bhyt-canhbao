@@ -330,9 +330,10 @@ CHUA_CHAY_MAC_DINH = [
     ("PT.TK.0002", "Phẫu thuật gây tê thanh toán giá gây mê", "Chạy một phần",
      "Bảng giá gây tê của từng phẫu thuật (file danhmuc/gia_gay_te.xlsx: MA_DICH_VU, TEN_DICH_VU, DON_GIA_GAY_TE). "
      "Hiện đã liệt kê đủ ca nhưng chưa tính được tiền chênh lệch", "Phòng Tài chính kế toán", "gia_gay_te.xlsx|hoc_tu_bhxh.json", ""),
-    ("XN.SC.0026", "Đường máu mao mạch", "Chưa chạy",
+    ("XN.SC.0026", "Đường máu mao mạch", "Chạy một phần",
      "Hồ sơ máy đo đường huyết mao mạch đã đăng ký với BHXH: tên máy, số máy, khoa sử dụng. "
-     "BHXH trừ vì 'BV thực hiện trên máy không cung cấp đủ hồ sơ'", "Phòng Vật tư – TBYT", "", ""),
+     "BHXH trừ vì 'BV thực hiện trên máy không cung cấp đủ hồ sơ'", "Phòng Vật tư – TBYT", "",
+     "Đang nhắc dòng trống mã máy; chờ danh sách máy đã đăng ký để cảnh báo máy ngoài danh sách"),
     ("CD.SQ.0002", "Vượt công suất máy MRI, XQ, siêu âm", "Chưa chạy",
      "Danh sách máy và nhân lực vận hành theo ca của MRI, XQ, siêu âm để tính công suất tối đa/ngày "
      "(khoản 6 Điều 4b TT 39/2024/TT-BYT)", "Phòng Vật tư – TBYT, khoa CĐHA", "", ""),

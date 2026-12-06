@@ -1,5 +1,9 @@
 # Lịch sử phiên bản
 
+## 3.3 – 06/12/2026
+
+- **XN.SC.0026 Đường máu mao mạch (mới, nhóm Nhắc, không tính tiền)**: nhắc các dòng XN đường máu mao mạch tại giường để trống mã máy. BHXH Q3 trừ vì "máy không cung cấp đủ hồ sơ" (biên bản 704.000 đ). Luật tạm, chờ danh sách máy đo đường huyết đã đăng ký với BHXH để cảnh báo máy ngoài danh sách.
+
 ## 3.2 – 06/12/2026
 
 - **PT.TK.0002 vô cảm**: HIS đang ghi PP_VO_CAM = 4 ("vô cảm khác") cho mọi PTTT, kể cả cắt gan, cắt tuỵ, mổ nội soi phổi. Đây là lỗi ánh xạ dữ liệu, không phải gây tê thật. Biên bản Q3 chốt 287 triệu trên ~6 tỷ BHXH sàng lọc.

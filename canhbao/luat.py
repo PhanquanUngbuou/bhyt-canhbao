@@ -148,19 +148,27 @@ def giuong_thua(ctx):
         vao, ra = tg(h.get("NGAY_VAO_NOI_TRU") or h.get("NGAY_VAO")), tg(h.get("NGAY_RA"))
         if not vao or not ra:
             continue
-        toi_da = (ra.date() - vao.date()).days
-        if h.get("MA_LOAI_RV") in ch["cong_1_khi_ma_loai_rv"] or h.get("KET_QUA_DTRI") in ch["cong_1_khi_ket_qua_dtri"]:
-            toi_da += 1
-        toi_da = max(toi_da, 1)
+        hieu = (ra.date() - vao.date()).days
+        cong1 = h.get("MA_LOAI_RV") in ch["cong_1_khi_ma_loai_rv"] or h.get("KET_QUA_DTRI") in ch["cong_1_khi_ket_qua_dtri"]
+        toi_da = max(hieu + (1 if cong1 else 0), 1)
         sl = sum(so(r.get("SO_LUONG")) for r in beds)
         if sl > toi_da + 0.01:
             thua = sl - toi_da
             # trừ vào ngày giường cuối cùng (BHXH thường trừ ngày ra)
             dong = sorted(beds, key=lambda r: r.get("NGAY_YL") or "")[-1]
             dg = so(dong.get("DON_GIA_BH")) * so(dong.get("TYLE_TT_DV") or 100) / 100
+            if cong1:
+                cach = (f"vào {vao:%d/%m}, ra {ra:%d/%m}: {ra:%d} − {vao:%d} + 1 = {toi_da} ngày "
+                        "(được cộng 1 vì tử vong, nặng xin về hoặc chuyển viện)")
+            elif hieu < 1:
+                cach = f"vào và ra trong ngày {ra:%d/%m}: tối đa 1 ngày (nếu điều trị trên 4 giờ)"
+            else:
+                cach = (f"vào {vao:%d/%m}, ra {ra:%d/%m}: ngày ra − ngày vào = {toi_da} ngày "
+                        "(ra viện bình thường không được cộng 1)")
             out.append(cb(h, dong, thua * dg,
-                          f"{sl:g} ngày giường > tối đa {toi_da} (vào {vao:%d/%m}, ra {ra:%d/%m}, "
-                          f"MA_LOAI_RV={h.get('MA_LOAI_RV')}, KET_QUA={h.get('KET_QUA_DTRI')}, SO_NGAY_DTRI={h.get('SO_NGAY_DTRI')})"))
+                          f"Tính {sl:g} ngày giường, được tối đa {toi_da}: {cach}. Thừa {thua:g} ngày, trừ vào ngày giường cuối."
+                          + (f" HIS đang ghi số ngày điều trị = {h.get('SO_NGAY_DTRI')} (đếm cả ngày vào lẫn ngày ra)."
+                             if str(h.get("SO_NGAY_DTRI") or "") == str(hieu + 1) and not cong1 else "")))
     return out
 
 

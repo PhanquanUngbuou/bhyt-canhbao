@@ -135,7 +135,7 @@ def _cot(ten_khoa, dv, nv=None, nhom=""):
         ("hs", "Loại KCB", lambda h, r, c: LOAI_KCB.get(str(h.get("MA_LOAI_KCB")), h.get("MA_LOAI_KCB")), 11, None),
         ("hs", "Ngày vào", lambda h, r, c: _t(h.get("NGAY_VAO")), 15, NGAY),
         ("hs", "Ngày ra", lambda h, r, c: _t(h.get("NGAY_RA")), 15, NGAY),
-        ("hs", "Số ngày ĐT", n_(h_("SO_NGAY_DTRI")), 7, "0"),
+        ("hs", "Số ngày ĐT (HIS ghi)", n_(h_("SO_NGAY_DTRI")), 8, "0"),
         ("hs", "Mã bệnh chính", h_("MA_BENH_CHINH"), 9, None),
         ("hs", "Mã bệnh kèm", h_("MA_BENH_KT"), 14, None),
         ("hs", "Chẩn đoán ra viện", h_("CHAN_DOAN_RV"), 34, None),
@@ -166,6 +166,65 @@ def _cot(ten_khoa, dv, nv=None, nhom=""):
     ]
 
 
+# ---- cột riêng theo chuyên đề: chỉ hiện ở chuyên đề cần, các chuyên đề khác bỏ đi cho gọn
+CD_MA_MAY = {"CD.MAY", "XN.SC.0026", "CD.SQ.0002"}
+CD_SO_NGAY = {"KT221", "TG.AG.0002", "TG.KH.0001", "TG.SC.0001", "DV.TK.0003"}
+CD_PTTT_DOT = {"XN.KH.0002", "XN.TK.0007", "VT.SQ.0005", "VT.SQ.0002", "TH.CC.0002", "TG.AG.0002", "DV.SQ.0001",
+               "KT01_19", "KT08", "PT.TK.0002", "NV.TK.0001", "DL.SQ.0008", "TH.CC.0005"}
+CD_NGUOI_TH = ("DL.", "NV.", "PT.", "KT08")  # chuyên đề về người thực hiện / PTTT: giữ tên, mã người thực hiện
+# cột phụ từ luật (tên theo cột file BHXH) -> tên dễ đọc; None = không hiện ở file tổng hợp
+TEN_COT_THEM = {
+    "Ten_CP_lien_quan": "Chi phí đi kèm (lý do trừ)", "Ngay_YL_lien_quan": "Ngày YL chi phí đi kèm",
+    "Khoang_cach": "Khoảng cách với lần trước", "Ngay_YL_dot_truoc": "Ngày YL lần trước",
+    "CP_TD": "Giá BHXH áp", "Don_gia_TD": "Đơn giá BHXH trả", "Don_gia_thamdinh": "Đơn giá BHXH trả",
+    "So_luong_tham_dinh": "Tỷ lệ BHXH trả", "PTTT_chinh": "PTTT chính (trả 100%)",
+    "Triglycerid_mmol_L": "Triglycerid (mmol/L)", "Loai": "Phân loại",
+    "Don_gia_gay_te": "Giá gây tê phê duyệt", "Ghi_chu_gay_te": "Ghi chú giá gây tê",
+    "Tien_rui_ro_neu_khong_sua": "Tiền bị đưa vào DS nếu không sửa", "Danh_dau_tru": "BHXH đánh dấu",
+    "Chuc_danh_NVYT": "Chức danh người chỉ định", "Pham_vi_CM": "Phạm vi chuyên môn",
+    "So_ngay_tho_may_O2": "Tổng ngày thở máy + oxy", "So_ngay_toi_da": "Số ngày tối đa (theo giường)",
+    "So_luong_tru_DVT": "Số giờ bị trừ", "So_luong_tru_Ngay": "Số ngày bị trừ",
+    "So_luong_tru": "Số lượng bị trừ", "So_luong_Giamtru": "Số lượng bị trừ",
+    "TS_XN_trong_Ngay YL": "Số XN trong ngày", "TS_tui_mau_trong_Ngay YL": "Số túi máu trong ngày",
+    "Tongso_XN_trong_Dot DT": "Số XN cả đợt", "Tongso_tui_mau_trong_Dot DT": "Số túi máu cả đợt",
+    "Tong_SL_trong Ngay YL": "Tổng SL trong ngày", "Giảm trư": "Mức trừ phim", "Ghi chú": "Ghi chú mức trừ",
+    "Ten_DVKT_kem": "DVKT đi kèm", "Ghi_chu_TT22": "Ghi chú TT 22",
+    "SL_TD_Saingay_Truoc PT": "Số ngày giường trước PT", "SL_TD_Saingay_Sau PT_Tungay11d": "Số ngày giường từ ngày 11 sau PT",
+    "Phan_loai_ngay_vao": "Phân loại giờ vào", "GIO_VAO": "Giờ vào",
+    "Co_thuoc_chongdong": None, "Co_truyen_mau": None, "Ma_may": None,
+}
+
+
+def _loc_cot(ma_cd, cot, ds):
+    """Bỏ cột không liên quan tới chuyên đề và cột trống hoàn toàn."""
+    bo = set()
+    if ma_cd not in CD_MA_MAY:
+        bo.add("Mã máy")
+    if ma_cd not in CD_SO_NGAY:
+        bo.add("Số ngày ĐT (HIS ghi)")
+    if ma_cd not in CD_PTTT_DOT:
+        bo.add("PTTT trong đợt")
+    if not str(ma_cd).startswith(CD_NGUOI_TH):
+        bo.add("Mã người thực hiện")
+    giu = {"Khoa chỉ định", "Họ tên người bệnh", "Tên dịch vụ / thuốc / vật tư", "Vì sao dòng này bị cảnh báo",
+           "Bị trừ bao nhiêu", "Ước trừ (tổng chi)", "Ước trừ BHTT", "Thành tiền BH", "Quỹ BHYT trả (dòng này)"}
+    out = []
+    for x in cot:
+        td, f = x[1], x[2]
+        if td in bo:
+            continue
+        if td not in giu and ds:
+            gia_tri = [f(c["hs"] or {}, c["dong"] or {}, c) for c in ds]
+            if all(v in (None, "", 0) for v in gia_tri):
+                continue
+            if td == "Khoa ra viện":  # trùng khoa chỉ định ở mọi dòng thì bỏ
+                kc = next(y[2] for y in cot if y[1] == "Khoa chỉ định")
+                if all(kc(c["hs"] or {}, c["dong"] or {}, c) == v for c, v in zip(ds, gia_tri)):
+                    continue
+        out.append(x)
+    return out
+
+
 COT_KHOA_DIEN = [("Khoa xác nhận", 11), ("Cách xử lý", 16), ("Nội dung giải trình / ghi chú của khoa", 40),
                  ("Người giải trình", 16)]
 TEN_NHOM_COT = {"hs": "NGƯỜI BỆNH VÀ ĐỢT ĐIỀU TRỊ", "cp": "CHI PHÍ BỊ CẢNH BÁO", "cb": "CẢNH BÁO CỦA PHẦN MỀM",
@@ -180,9 +239,11 @@ def _sheet_chuyen_de(wb, ten_s, t, ds, meta, ky_truoc, ten_khoa, dv, chu_thich, 
     them = []
     for c in ds:
         for k in c["them"]:
-            if k != "Danh_dau" and k not in them and any(x["them"].get(k) not in (None, "") for x in ds):
+            if k != "Danh_dau" and k not in them and TEN_COT_THEM.get(k, k) is not None \
+                    and any(x["them"].get(k) not in (None, "") for x in ds):
                 them.append(k)
-    cot += [("cb", k, (lambda kk: lambda h, r, c: _gt(c["them"].get(kk)))(k), 14, None) for k in them]
+    cot += [("cb", TEN_COT_THEM.get(k, k), (lambda kk: lambda h, r, c: _gt(c["them"].get(kk)))(k), 16, None) for k in them]
+    cot = _loc_cot(t["ma"], cot, ds)
     n_cot = 1 + len(cot) + len(COT_KHOA_DIEN)
     ket = get_column_letter(min(n_cot, 20))
 

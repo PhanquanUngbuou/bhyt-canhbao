@@ -1,5 +1,19 @@
 # Lịch sử phiên bản
 
+## 3.4 – 06/12/2026
+
+- **KT221 ngày giường**: câu cảnh báo viết bằng lời thường, ví dụ "Tính 5 ngày giường, được tối đa 4: vào 26/11, ra 30/11: ngày ra − ngày vào = 4 ngày (ra viện bình thường không được cộng 1)". Cách tính theo nguyên văn Điều 4c khoản 1 TT 39/2024:
+  - Ra viện bình thường: ra − vào.
+  - Tử vong, nặng xin về, chuyển viện: ra − vào + 1.
+  - Vào ra trong ngày trên 4 giờ: 1 ngày.
+  - Cột "Số ngày ĐT (HIS ghi)" là số HIS đếm cả ngày vào lẫn ngày ra. Bỏ khỏi danh sách cần xác nhận.
+- **Sheet chuyên đề gọn hơn**:
+  - Mã máy chỉ hiện ở chuyên đề về máy; Số ngày ĐT chỉ ở chuyên đề giường, thở máy.
+  - PTTT trong đợt và Mã người thực hiện chỉ ở chuyên đề liên quan.
+  - Tự bỏ cột trống, bỏ Khoa ra viện khi trùng khoa chỉ định.
+  - Cột phụ đổi tên tiếng Việt (VD "Tỷ lệ BHXH trả", "Triglycerid (mmol/L)").
+  - File theo mẫu BHXH giữ nguyên cột.
+
 ## 3.3 – 06/12/2026
 
 - **XN.SC.0026 Đường máu mao mạch (mới, nhóm Nhắc, không tính tiền)**: nhắc các dòng XN đường máu mao mạch tại giường để trống mã máy. BHXH Q3 trừ vì "máy không cung cấp đủ hồ sơ" (biên bản 704.000 đ). Luật tạm, chờ danh sách máy đo đường huyết đã đăng ký với BHXH để cảnh báo máy ngoài danh sách.

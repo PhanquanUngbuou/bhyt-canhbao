@@ -15,8 +15,8 @@ from . import giaithich
 from .luat import ma, so, ten, tg
 
 XANH_DAM = "1F4E78"
-NEN = {"hs": "DDEBF7", "cp": "E2EFDA", "cb": "FCE4D6", "kh": "FFF2CC"}
-DAM = {"hs": "1F4E78", "cp": "375623", "cb": "C00000", "kh": "BF8F00"}
+NEN = {"hs": "DDEBF7", "cp": "E2EFDA", "cb": "FCE4D6", "gt": "EDE4F5", "kh": "FFF2CC"}
+DAM = {"hs": "1F4E78", "cp": "375623", "cb": "C00000", "gt": "7030A0", "kh": "BF8F00"}
 MAU_NHOM = {"Tự động": "F8CBAD", "Cần xem": "FFE699", "Nhắc": "BDD7EE"}
 SOC = PatternFill("solid", fgColor="F2F2F2")
 VIEN = Border(*(Side(style="thin", color="BFBFBF"),) * 4)
@@ -228,6 +228,7 @@ def _loc_cot(ma_cd, cot, ds):
 COT_KHOA_DIEN = [("Khoa xác nhận", 11), ("Cách xử lý", 16), ("Nội dung giải trình / ghi chú của khoa", 40),
                  ("Người giải trình", 16)]
 TEN_NHOM_COT = {"hs": "NGƯỜI BỆNH VÀ ĐỢT ĐIỀU TRỊ", "cp": "CHI PHÍ BỊ CẢNH BÁO", "cb": "CẢNH BÁO CỦA PHẦN MỀM",
+                "gt": "THÔNG TIN TỪ XML GIÚP GIẢI TRÌNH (khoa xem và tự quyết định)",
                 "kh": "KHOA ĐIỀN"}
 
 
@@ -244,6 +245,10 @@ def _sheet_chuyen_de(wb, ten_s, t, ds, meta, ky_truoc, ten_khoa, dv, chu_thich, 
                 them.append(k)
     cot += [("cb", TEN_COT_THEM.get(k, k), (lambda kk: lambda h, r, c: _gt(c["them"].get(kk)))(k), 16, None) for k in them]
     cot = _loc_cot(t["ma"], cot, ds)
+    if any((c.get("gt") or {}).get("can_cu") or (c.get("gt") or {}).get("du_thao") for c in ds):  # chuyên đề đã có mẫu soạn giải trình (soangiaitrinh.py)
+        cot += [("gt", "Thông tin tìm thấy trong XML", lambda h, r, c: (c.get("gt") or {}).get("can_cu") or None, 45, None),
+                ("gt", "Câu gợi ý (khoa tự quyết định dùng hay không)",
+                 lambda h, r, c: (c.get("gt") or {}).get("du_thao") or None, 50, None)]
     n_cot = 1 + len(cot) + len(COT_KHOA_DIEN)
     ket = get_column_letter(min(n_cot, 20))
 

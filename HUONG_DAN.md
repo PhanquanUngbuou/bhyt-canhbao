@@ -1,4 +1,4 @@
-# Phần mềm cảnh báo nguy cơ xuất toán BHYT – phiên bản 3.4
+# Phần mềm cảnh báo nguy cơ xuất toán BHYT – phiên bản 3.5
 
 Số phiên bản nằm trong file `VERSION`, hiện trên trang phần mềm và trong file tổng hợp. Mỗi lần cập nhật lên GitHub tăng phiên bản (3.0, 3.1, 3.2…) và ghi thay đổi vào `LICH_SU_PHIEN_BAN.md`.
 
@@ -178,6 +178,20 @@ GitHub chỉ chứa phần mềm. Dữ liệu nội bộ phải mang sang máy m
 ```
 
 Trên Windows thay `.venv/bin/python` bằng `.venv\Scripts\python`.
+
+## 6b. Cập nhật phần mềm lên bản mới
+
+Số phiên bản đang dùng hiện trên trang phần mềm. Bản mới nhất xem trong `LICH_SU_PHIEN_BAN.md` trên GitHub.
+
+**Cách 1 – máy đã tải phần mềm bằng Git (khuyên dùng):** bấm đúp `Cap_nhat_Mac.command` (Mac) hoặc `Cap_nhat_Windows.bat` (Windows). File tự tải bản mới, cài thêm thư viện nếu bản mới cần, rồi báo số phiên bản. Lần đầu có thể phải đăng nhập GitHub. Máy chưa có Git: Mac gõ `xcode-select --install` trong Terminal; Windows tải tại git-scm.com.
+
+**Cách 2 – máy không có Git:**
+1. Vào trang repo trên GitHub, bấm **Code → Download ZIP** (cần tài khoản được mời).
+2. Giải nén, **chép đè** toàn bộ vào thư mục `CanhBaoBHYT` cũ, chọn Thay thế. Không xoá thư mục cũ.
+3. Dữ liệu nội bộ không có trong file ZIP nên được giữ nguyên: `dulieu/`, `ketqua/`, `.venv`, `nhan_vien.xlsx`, `bhxh_ky_truoc.json`, `hoc_tu_bhxh.json`, `gia_gay_te.xlsx`, `may_hop_dong.xlsx`, `nghi_phep.xlsx`.
+4. `danhmuc/chuyen_de.xlsx` và `danhmuc/cau_hinh.json` được thay bằng bản mới (luật mới). Máy nào đã tự thêm tên khoa vào `cau_hinh.json` thì thêm lại.
+
+Sau khi cập nhật, mở phần mềm như thường và kiểm tra số phiên bản trên trang.
 
 ## 7. Bảo mật
 

@@ -3,7 +3,7 @@ import os
 import time
 from datetime import datetime
 
-from . import __version__, baocao, cauhinh, chuyende, docxml, luat, maubhxh, sotonghop, xuatbhxh
+from . import __version__, baocao, cauhinh, chuyende, docxml, luat, maubhxh, soangiaitrinh, sotonghop, xuatbhxh
 
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 THU_MUC_DM = os.path.join(GOC, "danhmuc")
@@ -53,6 +53,11 @@ def soat(nguon, bao=print):
     ctx = luat.NguCanh(con, ma_lks, cauhinh.doc_cau_hinh(THU_MUC_DM), cauhinh.doc_danh_muc(THU_MUC_DM))
     ctx.mau = mau
     kq = chuyende.chay(ctx, ds_cd)
+    try:
+        tk_gt = soangiaitrinh.soan(con, kq)
+    except Exception as e:  # soạn giải trình lỗi không được làm hỏng lượt soát
+        tk_gt = {}
+        bao(f"  ! Soạn sẵn giải trình bị lỗi: {e}")
     ra = [h.get("NGAY_RA", "")[:8] for h in ctx.hs.values() if h.get("NGAY_RA")]
     thieu = [n for n, k in (("nghi_phep.xlsx", "nghi_phep"), ("may_hop_dong.xlsx hoặc --hoc-mau", "may_ngoai_hd"),
                             ("gia_gay_te.xlsx hoặc --hoc-mau", "gia_gay_te_bhxh")) if k not in ctx.dm
@@ -71,6 +76,8 @@ def soat(nguon, bao=print):
         "Danh mục NVYT (tên bác sĩ)": f"{len(ctx.dm.get('nhan_vien', {}))} người" if ctx.dm.get("nhan_vien")
         else "chưa có danhmuc/nhan_vien.xlsx – chỉ hiện mã CCHN (nạp bằng: chay.py --nap-nhan-vien <FileNhanVienYTe.xlsx>)",
         "Mẫu cột BHXH": f"{len(mau.get('mau', {}))} chuyên đề" if mau.get("mau") else "chưa học – dùng cột chuẩn",
+        "Soạn sẵn giải trình (thử nghiệm)": " | ".join(
+            f"{m}: " + ", ".join(f"{k} {v}" for k, v in d.items()) for m, d in tk_gt.items()) or "không",
         "Lưu ý": "Số tiền là ước tính theo cách BHXH đã trừ các quý trước; kết luận cuối cùng thuộc về giám định viên.",
     }
     # Tên thư mục: thời điểm soát (để xếp đúng thứ tự) + khoảng ngày ra viện của dữ liệu

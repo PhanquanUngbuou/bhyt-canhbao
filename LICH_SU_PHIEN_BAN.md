@@ -1,5 +1,14 @@
 # Lịch sử phiên bản
 
+## 3.5 – 07/12/2026
+
+- **Thông tin từ XML giúp giải trình (mới)**: mỗi sheet chuyên đề có thêm nhóm cột tím "THÔNG TIN TỪ XML GIÚP GIẢI TRÌNH". App chỉ đưa thông tin, không kết luận đồng ý hay không đồng ý trừ; NVYT xem và tự quyết định.
+  - "Thông tin tìm thấy trong XML": kết luận GPB, xét nghiệm (Hb, tiểu cầu, bạch cầu, CRP, triglycerid…), chẩn đoán, đoạn bệnh án, hội chẩn, thuốc dùng trong ngày.
+  - "Câu gợi ý (khoa tự quyết định dùng hay không)": chỉ viết khi có bằng chứng thật; không có thì để trống, không ghi "xxx".
+  - Áp dụng cho 23 chuyên đề: GPB, thừa DVKT/XN trong ngày (đếm số vị trí theo kết quả tế bào/GPB), gây tê/PP_VO_CAM, PET/CT (ghi có hội chẩn chụp PET), marker, nhóm máu, PCT, LDL, đông máu, hoá trị liên tục (giờ chạy máy, phác đồ), nội soi TMH, CT 64 dãy, Zoledronic, L-Ornithin, EGFR, SCC, Troponin, HbA1c, Rituximab/CD20, giường HSTC, thuốc an thần, thay băng.
+  - Bỏ câu phủ định ("không khó thở") khi tìm triệu chứng.
+- **Cập nhật phần mềm bằng bấm đúp**: thêm `Cap_nhat_Mac.command` và `Cap_nhat_Windows.bat` (tự tải bản mới từ GitHub, cài thêm thư viện nếu cần). Hướng dẫn ở mục 6b trong HUONG_DAN.md, kèm cách tải ZIP chép đè cho máy không có Git.
+
 ## 3.4 – 06/12/2026
 
 - **KT221 ngày giường**: câu cảnh báo viết bằng lời thường, ví dụ "Tính 5 ngày giường, được tối đa 4: vào 26/11, ra 30/11: ngày ra − ngày vào = 4 ngày (ra viện bình thường không được cộng 1)". Cách tính theo nguyên văn Điều 4c khoản 1 TT 39/2024:
